@@ -14,8 +14,8 @@ android {
         applicationId = "com.lumo.store"
         minSdk = 24
         targetSdk = 37
-        versionCode = 6
-        versionName = "4.0.0"
+        versionCode = 4
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         })
         .catch(() => {
-            if (verEl) verEl.innerText = 'v4.0.0 · Open Source Release';
+            if (verEl) verEl.innerText = 'v2.0.0 · Open Source Release';
         });
 
     const catalogGrid = document.getElementById('live-catalog-grid');
