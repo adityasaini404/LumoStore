@@ -1,97 +1,151 @@
 package com.lumo.store
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import coil3.compose.AsyncImage
+import androidx.navigation.navArgument
 import com.lumo.store.data.AppInfo
-import com.lumo.store.data.FavoritesManager
+import com.lumo.store.data.StorePreferences
 import com.lumo.store.data.ThemeManager
-import com.lumo.store.data.UserProfileManager
 import com.lumo.store.data.VersionUtils
-import com.lumo.store.screens.AboutMeScreen
-import com.lumo.store.screens.AppDetailScreen
-import com.lumo.store.screens.SettingsScreen
-import com.lumo.store.screens.SplashScreen
-import com.lumo.store.screens.SubmitScreen
-import com.lumo.store.screens.UserAvatar
-import com.lumo.store.ui.components.AppRateLimitDialog
+import com.lumo.store.screens.*
 import com.lumo.store.ui.components.BottomNavBar
-import com.lumo.store.ui.components.DownloadBar
-import com.lumo.store.ui.components.ShimmerAppCard
+import com.lumo.store.ui.components.DeveloperProfileSheet
+import com.lumo.store.ui.components.LumoDownloadDialog
+import com.lumo.store.ui.components.LumoSurfaceCard
+import com.lumo.store.ui.components.SentinelSheet
 import com.lumo.store.ui.theme.LumoTheme
+import com.lumo.store.ui.theme.LumoThemes
 import com.lumo.store.viewmodel.AppViewModel
+import com.lumo.store.viewmodel.DownloadStatus
 import com.lumo.store.viewmodel.DownloadViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private object LumoSplashSession {
+    var shown = false
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
         setContent {
             val context = LocalContext.current
             var currentTheme by remember { mutableStateOf(ThemeManager.getTheme(context)) }
+            var customAccentArgb by remember { mutableStateOf(StorePreferences.getCustomAccentArgb(context)) }
+            var useDynamicColor by remember { mutableStateOf(StorePreferences.isDynamicColor(context)) }
+            var wifiOnly by remember { mutableStateOf(StorePreferences.isWifiOnly(context)) }
+            var compactMode by remember { mutableStateOf(StorePreferences.isCompactMode(context)) }
+            var cardStyle by remember { mutableStateOf(StorePreferences.getCardStyle(context)) }
+            var reduceMotion by remember { mutableStateOf(StorePreferences.isReduceMotion(context)) }
 
-            LumoTheme(themeName = currentTheme) {
+            val systemDark = isSystemInDarkTheme()
+            val isDark = remember(currentTheme, systemDark) {
+                LumoThemes.isDarkForTheme(currentTheme, systemDark)
+            }
+
+            LaunchedEffect(isDark) {
+                if (isDark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                        navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    )
+                } else {
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        ),
+                        navigationBarStyle = SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    )
+                }
+            }
+
+            LumoTheme(
+                themeName = currentTheme,
+                useDynamicColor = useDynamicColor,
+                customAccentArgb = customAccentArgb,
+                cardStyle = cardStyle,
+                reduceMotion = reduceMotion
+            ) {
                 LumoNavHost(
                     currentTheme = currentTheme,
-                    onThemeChange = { newTheme: String ->
+                    customAccentArgb = customAccentArgb,
+                    useDynamicColor = useDynamicColor,
+                    wifiOnly = wifiOnly,
+                    compactMode = compactMode,
+                    cardStyle = cardStyle,
+                    reduceMotion = reduceMotion,
+                    onThemeChange = { newTheme ->
                         currentTheme = newTheme
                         ThemeManager.setTheme(context, newTheme)
+                    },
+                    onCustomAccentChange = { argb ->
+                        customAccentArgb = argb
+                        StorePreferences.setCustomAccentArgb(context, argb)
+                    },
+                    onDynamicColorChange = { enabled ->
+                        useDynamicColor = enabled
+                        StorePreferences.setDynamicColor(context, enabled)
+                    },
+                    onWifiOnlyChange = { enabled ->
+                        wifiOnly = enabled
+                        StorePreferences.setWifiOnly(context, enabled)
+                    },
+                    onCompactModeChange = { enabled ->
+                        compactMode = enabled
+                        StorePreferences.setCompactMode(context, enabled)
+                    },
+                    onCardStyleChange = { style ->
+                        cardStyle = style
+                        StorePreferences.setCardStyle(context, style)
+                    },
+                    onReduceMotionChange = { reduced ->
+                        reduceMotion = reduced
+                        StorePreferences.setReduceMotion(context, reduced)
                     }
                 )
             }
@@ -102,62 +156,176 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun LumoNavHost(
     currentTheme: String,
-    onThemeChange: (String) -> Unit
+    customAccentArgb: Long?,
+    useDynamicColor: Boolean,
+    wifiOnly: Boolean,
+    compactMode: Boolean,
+    cardStyle: String,
+    reduceMotion: Boolean,
+    onThemeChange: (String) -> Unit,
+    onCustomAccentChange: (Long?) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
+    onWifiOnlyChange: (Boolean) -> Unit,
+    onCompactModeChange: (Boolean) -> Unit,
+    onCardStyleChange: (String) -> Unit,
+    onReduceMotionChange: (Boolean) -> Unit
 ) {
     val navController = rememberNavController()
     val viewModel: AppViewModel = viewModel()
     val downloadViewModel: DownloadViewModel = viewModel()
+    val scope = rememberCoroutineScope()
+
     val apps by viewModel.apps.collectAsState()
+    val modApps by viewModel.modApps.collectAsState()
+    val loadingApps by viewModel.loading.collectAsState()
+    val favorites by viewModel.favorites.collectAsState()
+    val lastSyncedAt by viewModel.lastSyncedAt.collectAsState()
+    val mirrorCount by viewModel.mirrorCount.collectAsState()
     val downloadState by downloadViewModel.downloadState.collectAsState()
+    val downloadTasks by downloadViewModel.downloadTasks.collectAsState()
+    val activeDialogTaskId by downloadViewModel.activeDialogTaskId.collectAsState()
+    val pendingInstallPrompt by downloadViewModel.pendingInstallPrompt.collectAsState()
+    val permissionRequiredTask by downloadViewModel.permissionRequiredTask.collectAsState()
+    val developerProfile by viewModel.developerProfile.collectAsState()
+    val developerLoading by viewModel.developerLoading.collectAsState()
+    val releaseHistoryMap by viewModel.releaseHistoryMap.collectAsState()
+    val releaseHistoryLoadingId by viewModel.releaseHistoryLoadingId.collectAsState()
+    val resolvingAppId by viewModel.resolvingAppId.collectAsState()
+    val sentinelReport by viewModel.sentinelReport.collectAsState()
+    val sentinelScanning by viewModel.sentinelScanning.collectAsState()
+    val sentinelProgress by viewModel.sentinelProgress.collectAsState()
     val context = LocalContext.current
 
-    // ✅ NEW: Auto-Update Check for Lumo Store
+    var activeDeveloperUsername by remember { mutableStateOf<String?>(null) }
+    var showSentinelSheet by remember { mutableStateOf(false) }
+
+    val openDeveloperSheet: (String) -> Unit = { username ->
+        activeDeveloperUsername = username
+        viewModel.loadDeveloperProfile(username)
+    }
+
+    var isAppForeground by remember { mutableStateOf(true) }
+    var resumeInstallTaskIdAfterPermission by remember { mutableStateOf<String?>(null) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        isAppForeground = true
+        viewModel.refreshInstalledStatus()
+        downloadViewModel.cleanupCompletedIfInstalled(context, apps + modApps)
+        val pendingPermTaskId = resumeInstallTaskIdAfterPermission
+        if (pendingPermTaskId != null && downloadViewModel.canInstallPackages(context)) {
+            resumeInstallTaskIdAfterPermission = null
+            downloadViewModel.clearPermissionPrompt()
+            downloadViewModel.installTaskApk(context, pendingPermTaskId)
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        isAppForeground = false
+    }
+
+    // Immediate package install / replace / uninstall listener: auto-deletes downloaded APK, clears queue, and flips button to "Open"
+    val latestApps by rememberUpdatedState(apps + modApps)
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val action = intent?.action ?: return
+                val pkg = intent.data?.schemeSpecificPart?.takeIf { it.isNotBlank() }
+                val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+                when (action) {
+                    Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REPLACED -> {
+                        if (pkg != null) {
+                            viewModel.markPackageInstalled(pkg)
+                            downloadViewModel.cleanupInstalledPackage(context, pkg, latestApps)
+                        } else {
+                            viewModel.refreshInstalledStatus()
+                        }
+                    }
+                    Intent.ACTION_PACKAGE_REMOVED -> {
+                        if (!replacing) viewModel.refreshInstalledStatus()
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        onDispose {
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        downloadViewModel.installedAppEvents.collect { installedApp ->
+            viewModel.markPackageInstalled(installedApp.packageName, installedApp)
+        }
+    }
+
+    LaunchedEffect(apps, modApps, downloadTasks) {
+        downloadViewModel.cleanupCompletedIfInstalled(context, apps + modApps)
+    }
+
     var showAppUpdateDialog by remember { mutableStateOf(false) }
     var updateVersion by remember { mutableStateOf("") }
     var updateUrl by remember { mutableStateOf("") }
+    var checkedSelfUpdate by remember { mutableStateOf(false) }
 
-    // Get the currently installed version of Lumo Store
     val currentVersion = remember {
         try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
-        } catch (e: Exception) {
-            "1.0"
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: BuildConfig.VERSION_NAME
+        } catch (_: Exception) {
+            BuildConfig.VERSION_NAME
         }
     }
 
     LaunchedEffect(apps) {
-        if (apps.isNotEmpty()) {
-            // Find Lumo Store in the fetched apps list
-            val selfApp = apps.find { it.packageName == context.packageName || it.githubRepo.equals("adityasaini404/LumoStore", ignoreCase = true) }
-
+        if (apps.isNotEmpty() && !checkedSelfUpdate) {
+            checkedSelfUpdate = true
+            val selfApp = apps.find {
+                it.packageName == context.packageName ||
+                        it.githubRepo.equals("adityasaini404/LumoStore", ignoreCase = true)
+            }
             if (selfApp != null && selfApp.version != "N/A") {
-                // Check if the remote version is newer than the installed version
                 if (VersionUtils.isNewerVersion(currentVersion, selfApp.version)) {
                     updateVersion = selfApp.version
-                    // Fallback URL if the download URL is empty
-                    updateUrl = selfApp.downloadUrl.ifBlank { "https://github.com/adityasaini404/LumoStore/releases/latest/download/lumostore.apk" }
+                    updateUrl = selfApp.downloadUrl.ifBlank {
+                        "https://github.com/adityasaini404/LumoStore/releases/latest/download/lumostore.apk"
+                    }
                     showAppUpdateDialog = true
                 }
             }
         }
     }
 
-    // Show the dialog if an update is available
     if (showAppUpdateDialog) {
         AlertDialog(
             onDismissRequest = { showAppUpdateDialog = false },
-            icon = { Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp)) },
-            title = { Text("Update Available 🚀", fontWeight = FontWeight.Bold) },
-            text = { Text("A new version of Lumo Store ($updateVersion) is available. Update now to get the latest features and bug fixes!") },
+            icon = {
+                Icon(
+                    Icons.Default.SystemUpdate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = { Text("Update Available", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Lumo Store $updateVersion is available. Update now for the latest improvements and fixes.")
+            },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     showAppUpdateDialog = false
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl)))
-                    } catch (e: Exception) {
-                        android.widget.Toast.makeText(context, "Could not open browser", android.widget.Toast.LENGTH_SHORT).show()
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "Could not open browser", Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Update Now", fontWeight = FontWeight.Bold) }
+                }) {
+                    Text("Update Now", fontWeight = FontWeight.Bold)
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showAppUpdateDialog = false }) { Text("Later") }
@@ -165,784 +333,539 @@ fun LumoNavHost(
         )
     }
 
-    var showSplash by remember { mutableStateOf(true) }
-
+    var showSplash by remember { mutableStateOf(!LumoSplashSession.shown) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
+    val updatesCount = remember(apps) { apps.count { it.isUpdateAvailable && !it.isUpdateIgnored } }
+    val activeDownloadsCount = remember(downloadTasks) {
+        downloadTasks.count {
+            it.status == DownloadStatus.Downloading ||
+                it.status == DownloadStatus.Queued ||
+                it.status == DownloadStatus.Paused ||
+                it.status == DownloadStatus.Installing
+        }
+    }
+
+    val openDetail: (AppInfo) -> Unit = { app ->
+        viewModel.recordViewed(app.id)
+        val navKey = app.id.ifBlank { app.name }
+        navController.navigate("detail/${Uri.encode(navKey)}")
+    }
+
+    val handleQuickAction: (AppInfo) -> Unit = { app ->
+        val existingTask = downloadTasks.firstOrNull {
+            it.app.id == app.id && it.status != DownloadStatus.Cancelled
+        }
+        when {
+            existingTask?.status == DownloadStatus.Downloading || existingTask?.status == DownloadStatus.Queued ->
+                downloadViewModel.pauseDownload(context, existingTask.taskId)
+            existingTask?.status == DownloadStatus.Paused ->
+                downloadViewModel.resumeDownload(context, existingTask.taskId)
+            existingTask?.status == DownloadStatus.Failed ->
+                downloadViewModel.retryTask(context, existingTask.taskId)
+            existingTask?.status == DownloadStatus.Completed && !existingTask.isInstalled ->
+                downloadViewModel.installTaskApk(context, existingTask.taskId)
+            app.isInstalled && !app.isUpdateAvailable -> {
+                if (app.isLaunchable) downloadViewModel.openApp(context, app)
+                else openDetail(app)
+            }
+            app.variants.size <= 1 && app.downloadUrl.isNotBlank() ->
+                downloadViewModel.startDownload(
+                    context = context,
+                    app = app,
+                    openDialog = false,
+                    sourceRoute = currentRoute.orEmpty()
+                )
+            else -> openDetail(app)
+        }
+    }
+
     if (showSplash) {
-        SplashScreen(onTimeout = { showSplash = false })
+        SplashScreen(onTimeout = {
+            LumoSplashSession.shown = true
+            showSplash = false
+        })
     } else {
+        val showBottomBar = currentRoute == "discover" ||
+                currentRoute == "explore" ||
+                currentRoute == "downloads" ||
+                currentRoute == "search" ||
+                currentRoute?.startsWith("library") == true ||
+                currentRoute == "settings"
+
+        val transitionMs = if (reduceMotion) 0 else 240
         Box(modifier = Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
-                startDestination = "home",
+                startDestination = "discover",
                 enterTransition = {
-                    scaleIn(initialScale = 0.95f, animationSpec = tween(350, easing = FastOutSlowInEasing)) + fadeIn(animationSpec = tween(350))
+                    scaleIn(initialScale = if (reduceMotion) 1f else 0.96f, animationSpec = tween(transitionMs, easing = FastOutSlowInEasing)) +
+                            fadeIn(animationSpec = tween(transitionMs))
                 },
                 exitTransition = {
-                    scaleOut(targetScale = 0.95f, animationSpec = tween(350, easing = FastOutSlowInEasing)) + fadeOut(animationSpec = tween(350))
+                    scaleOut(targetScale = if (reduceMotion) 1f else 0.97f, animationSpec = tween(transitionMs, easing = FastOutSlowInEasing)) +
+                            fadeOut(animationSpec = tween(transitionMs))
                 },
                 popEnterTransition = {
-                    scaleIn(initialScale = 0.95f, animationSpec = tween(350, easing = FastOutSlowInEasing)) + fadeIn(animationSpec = tween(350))
+                    scaleIn(initialScale = if (reduceMotion) 1f else 0.97f, animationSpec = tween(transitionMs, easing = FastOutSlowInEasing)) +
+                            fadeIn(animationSpec = tween(transitionMs))
                 },
                 popExitTransition = {
-                    scaleOut(targetScale = 0.95f, animationSpec = tween(350, easing = FastOutSlowInEasing)) + fadeOut(animationSpec = tween(350))
+                    scaleOut(targetScale = if (reduceMotion) 1f else 0.96f, animationSpec = tween(transitionMs, easing = FastOutSlowInEasing)) +
+                            fadeOut(animationSpec = tween(transitionMs))
                 }
             ) {
-                composable("home") {
-                    HomeScreen(
+                composable("discover") {
+                    DiscoverScreen(
                         viewModel = viewModel,
-                        onAppClick = { app ->
-                            val encodedName = Uri.encode(app.name)
-                            navController.navigate("detail/$encodedName")
+                        downloadState = downloadState,
+                        downloadTasks = downloadTasks,
+                        compactMode = compactMode,
+                        onAppClick = openDetail,
+                        onActionClick = handleQuickAction,
+                        onPauseTask = { taskId -> downloadViewModel.pauseDownload(context, taskId) },
+                        onResumeTask = { taskId -> downloadViewModel.resumeDownload(context, taskId) },
+                        onRetryTask = { taskId -> downloadViewModel.retryTask(context, taskId) },
+                        onCancelTask = { taskId -> downloadViewModel.cancelTask(context, taskId) },
+                        onInstallTask = { taskId -> downloadViewModel.installTaskApk(context, taskId) },
+                        onOpenDownloads = {
+                            navController.navigate("downloads") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
                         },
+                        onSearchClick = {
+                            navController.navigate("search") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                        },
+                        onUpdatesClick = {
+                            navController.navigate("library/Updates") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                        },
+                        onUpdateAllClick = { updateList -> downloadViewModel.enqueueAll(context, updateList) },
                         onSubmitClick = { navController.navigate("submit") },
-                        onDownloadClick = { app -> downloadViewModel.startDownload(context, app) },
-                        onProfileClick = { navController.navigate("settings") },
-                        initialCategory = "All"
+                        onProfileClick = {
+                            navController.navigate("settings") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                        }
                     )
                 }
 
-                composable("installed") {
-                    HomeScreen(
+                composable("mods") {
+                    ModsScreen(
                         viewModel = viewModel,
-                        onAppClick = { app ->
-                            val encodedName = Uri.encode(app.name)
-                            navController.navigate("detail/$encodedName")
+                        downloadState = downloadState,
+                        onAppClick = openDetail,
+                        onActionClick = handleQuickAction,
+                        onSubmitModClick = { navController.navigate("submit") },
+                        onExploreStoreClick = {
+                            navController.navigate("discover") {
+                                popUpTo("discover") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    )
+                }
+
+                composable("explore") {
+                    ExploreScreen(
+                        viewModel = viewModel,
+                        downloadState = downloadState,
+                        downloadTasks = downloadTasks,
+                        onAppClick = openDetail,
+                        onActionClick = handleQuickAction,
+                        onOpenDeveloper = openDeveloperSheet
+                    )
+                }
+
+                composable("downloads") {
+                    DownloadsScreen(
+                        downloadViewModel = downloadViewModel,
+                        onAppClick = openDetail,
+                        onBrowseStoreClick = {
+                            navController.navigate("discover") {
+                                popUpTo("discover") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    )
+                }
+
+                composable("search") {
+                    SearchScreen(
+                        viewModel = viewModel,
+                        downloadState = downloadState,
+                        downloadTasks = downloadTasks,
+                        onBack = { navController.popBackStack() },
+                        onAppClick = openDetail,
+                        onActionClick = handleQuickAction,
+                        onOpenDeveloper = openDeveloperSheet
+                    )
+                }
+
+                composable(
+                    route = "library/{tab}",
+                    arguments = listOf(navArgument("tab") { type = NavType.StringType; defaultValue = "Updates" })
+                ) { backStack ->
+                    val tab = backStack.arguments?.getString("tab") ?: "Updates"
+                    LibraryScreen(
+                        viewModel = viewModel,
+                        downloadState = downloadState,
+                        downloadTasks = downloadTasks,
+                        initialTab = tab,
+                        onAppClick = openDetail,
+                        onActionClick = handleQuickAction,
+                        onUpdateAllClick = { updateList -> downloadViewModel.enqueueAll(context, updateList) },
+                        onUninstallClick = { app -> downloadViewModel.uninstallApp(context, app) },
+                        onExportApkClick = { app -> downloadViewModel.exportAndShareApk(context, app) },
+                        onOpenSentinel = { showSentinelSheet = true },
+                        onSubmitClick = { navController.navigate("submit") }
+                    )
+                }
+
+                composable("settings") {
+                    SettingsScreen(
+                        currentTheme = currentTheme,
+                        customAccentArgb = customAccentArgb,
+                        useDynamicColor = useDynamicColor,
+                        wifiOnly = wifiOnly,
+                        compactMode = compactMode,
+                        cardStyle = cardStyle,
+                        reduceMotion = reduceMotion,
+                        favoritesCount = favorites.size,
+                        catalogCount = apps.size + modApps.size,
+                        mirrorCount = mirrorCount,
+                        lastSyncedAt = lastSyncedAt,
+                        onThemeChange = onThemeChange,
+                        onCustomAccentChange = onCustomAccentChange,
+                        onDynamicColorChange = onDynamicColorChange,
+                        onWifiOnlyChange = onWifiOnlyChange,
+                        onCompactModeChange = onCompactModeChange,
+                        onCardStyleChange = onCardStyleChange,
+                        onReduceMotionChange = onReduceMotionChange,
+                        onOpenFavorites = {
+                            navController.navigate("library/Favorites") {
+                                popUpTo("discover")
+                            }
                         },
-                        onSubmitClick = { navController.navigate("submit") },
-                        onDownloadClick = { app -> downloadViewModel.startDownload(context, app) },
-                        onProfileClick = { navController.navigate("settings") },
-                        initialCategory = "Installed"
+                        onOpenDownloads = {
+                            navController.navigate("downloads") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenSubmit = { navController.navigate("submit") },
+                        onOpenMods = {
+                            navController.navigate("mods") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenDeveloper = { navController.navigate("about") },
+                        onOpenSentinel = { showSentinelSheet = true },
+                        onRefreshInstalled = { viewModel.refreshInstalledStatus() },
+                        onSyncNow = { viewModel.refresh() },
+                        onClearCache = { viewModel.clearCacheAndReload() },
+                        onExportBackup = { viewModel.exportBackupJson() },
+                        onImportBackup = { raw ->
+                            viewModel.importBackupJson(raw).map { p ->
+                                p.favorites.size + p.trackedRepos.size
+                            }
+                        }
                     )
                 }
 
                 composable("detail/{name}") { backStackEntry ->
-                    val name = backStackEntry.arguments?.getString("name") ?: ""
-                    val app = apps.find { it.name == name }
+                    val encodedName = backStackEntry.arguments?.getString("name") ?: ""
+                    val name = Uri.decode(encodedName)
+                    val app = remember(apps, modApps, name) { viewModel.findAppByName(name) }
                     if (app != null) {
+                        val appKey = app.id.ifBlank { app.name }
+                        val related = remember(apps, modApps, app.id, app.isMod) {
+                            val pool = if (app.isMod) modApps else apps
+                            pool.filter { it.id != app.id && it.category.equals(app.category, ignoreCase = true) }
+                                .take(6)
+                        }
+                        val appTask = remember(downloadTasks, app.id) {
+                            downloadTasks.firstOrNull { it.app.id == app.id }
+                        }
                         AppDetailScreen(
                             app = app,
+                            relatedApps = related,
+                            releaseHistory = releaseHistoryMap[appKey].orEmpty(),
+                            releaseHistoryLoading = releaseHistoryLoadingId == appKey,
+                            isFavorite = favorites.contains(app.id),
+                            isResolvingRelease = resolvingAppId == appKey,
+                            downloadState = downloadState,
+                            appTask = appTask,
+                            localDownloadedFile = downloadViewModel.getLocalApkFile(context, app),
+                            onToggleFavorite = { viewModel.toggleFavorite(app.id) },
+                            onToggleIgnoreUpdate = { viewModel.toggleIgnoreUpdate(app.id) },
+                            onLoadReleaseHistory = { viewModel.loadReleaseHistory(app) },
+                            onResolveRelease = { viewModel.ensureAppReleaseLoaded(app) },
+                            onOpenDeveloper = openDeveloperSheet,
                             onBack = { navController.popBackStack() },
-                            onDownloadClick = { app, variant ->
-                                downloadViewModel.startDownload(context, app, variant)
-                            }
+                            onRelatedAppClick = openDetail,
+                            onDownloadClick = { target, variant ->
+                                downloadViewModel.startDownload(
+                                    context = context,
+                                    app = target,
+                                    variant = variant,
+                                    openDialog = false,
+                                    sourceRoute = "detail/$encodedName"
+                                )
+                            },
+                            onPauseTask = { taskId -> downloadViewModel.pauseDownload(context, taskId) },
+                            onResumeTask = { taskId -> downloadViewModel.resumeDownload(context, taskId) },
+                            onRetryTask = { taskId -> downloadViewModel.retryTask(context, taskId) },
+                            onCancelTask = { taskId -> downloadViewModel.cancelTask(context, taskId) },
+                            onOpenDownloadDialog = { taskId -> downloadViewModel.openDownloadDialog(taskId) },
+                            onInstallDownloaded = { downloadViewModel.installApk(context, app.name) },
+                            onCancelDownload = { downloadViewModel.cancelDownload() },
+                            onUninstallClick = { target -> downloadViewModel.uninstallApp(context, target) },
+                            onExportApkClick = { target -> downloadViewModel.exportAndShareApk(context, target) }
                         )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .statusBarsPadding()
+                                .navigationBarsPadding(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (loadingApps) {
+                                CircularProgressIndicator()
+                            } else {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.padding(24.dp)
+                                ) {
+                                    Text(
+                                        "App not found in catalog",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    FilledTonalButton(onClick = { navController.popBackStack() }) {
+                                        Text("Go Back")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                composable("submit") { SubmitScreen(onBack = { navController.popBackStack() }) }
-
-                composable("settings") {
-                    SettingsScreen(
-                        onBack = { navController.popBackStack() },
-                        currentTheme = currentTheme,
-                        onThemeChange = onThemeChange
+                composable("submit") {
+                    SubmitScreen(
+                        onAddToLibrary = { item -> viewModel.addSubmittedCatalogItem(item) },
+                        onAddedOpenApp = { added ->
+                            val navKey = added.id.ifBlank { added.name }
+                            navController.navigate("detail/${Uri.encode(navKey)}") {
+                                popUpTo("submit") { inclusive = true }
+                            }
+                        },
+                        onBack = { navController.popBackStack() }
                     )
                 }
-
-                composable("about") {
-                    AboutMeScreen(onBack = { navController.popBackStack() })
-                }
+                composable("about") { AboutMeScreen(onBack = { navController.popBackStack() }) }
             }
 
-            if (currentRoute == "home" || currentRoute == "installed" || currentRoute == "settings" || currentRoute == "about") {
+            if (showBottomBar) {
                 BottomNavBar(
                     currentTab = when {
+                        currentRoute == "explore" || currentRoute == "search" -> "Explore"
+                        currentRoute == "downloads" -> "Downloads"
+                        currentRoute?.startsWith("library") == true -> "Apps"
                         currentRoute == "settings" -> "Settings"
-                        currentRoute == "about" -> "Dev"
-                        currentRoute == "installed" -> "Installed"
-                        else -> "Home"
+                        else -> "Discover"
                     },
+                    updatesCount = updatesCount,
+                    activeDownloadsCount = activeDownloadsCount,
                     onTabSelected = { tab ->
                         when (tab) {
-                            "Home" -> navController.navigate("home") { popUpTo("home") { inclusive = true } }
-                            "Installed" -> navController.navigate("installed") { popUpTo("home") }
-                            "Dev" -> navController.navigate("about") { popUpTo("home") }
-                            "Settings" -> navController.navigate("settings") { popUpTo("home") }
+                            "Discover" -> navController.navigate("discover") {
+                                popUpTo("discover") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                            "Explore" -> navController.navigate("explore") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                            "Downloads" -> navController.navigate("downloads") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                            "Apps" -> navController.navigate("library/Updates") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
+                            "Settings" -> navController.navigate("settings") {
+                                popUpTo("discover")
+                                launchSingleTop = true
+                            }
                         }
                     },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
 
-            DownloadBar(
-                state = downloadState,
-                onInstall = { downloadViewModel.installApk(context, downloadState.app?.name ?: "") },
-                onDismiss = { downloadViewModel.dismiss() },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-            )
-
-            AppRateLimitDialog(
-                onOpenSettings = {
-                    navController.navigate("settings") {
-                        launchSingleTop = true
-                    }
-                }
-            )
-
-            LaunchedEffect(downloadState.status, downloadState.app?.id) {
-                if (downloadState.status == com.lumo.store.viewmodel.DownloadStatus.Downloaded
-                    && downloadState.app != null) {
-                    kotlinx.coroutines.delay(600)
-                    downloadViewModel.installApk(context, downloadState.app!!.name)
-                }
-            }
-        }
-    }
-}
-
-// ========================================
-// HELPER: Format Downloads Count
-// ========================================
-fun formatDownloads(count: Long): String {
-    if (count <= 0) return ""
-    return when {
-        count >= 1_000_000 -> String.format("%.1fM+", count / 1_000_000.0)
-        count >= 1_000 -> String.format("%.1fK+", count / 1_000.0)
-        else -> "$count"
-    }
-}
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
-@Composable
-fun HomeScreen(
-    viewModel: AppViewModel = viewModel(),
-    onAppClick: (AppInfo) -> Unit = {},
-    onSubmitClick: () -> Unit = {},
-    onDownloadClick: (AppInfo) -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    initialCategory: String = "All"
-) {
-    val apps by viewModel.apps.collectAsState()
-    val loading by viewModel.loading.collectAsState()
-    val rateLimitMessage by viewModel.rateLimitMessage.collectAsState()
-    val context = LocalContext.current
-
-    val avatarIndex = UserProfileManager.getAvatarIndex(context)
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val bgColor = MaterialTheme.colorScheme.background
-    val textColor = MaterialTheme.colorScheme.onBackground
-    val surfaceColor = MaterialTheme.colorScheme.surface
-
-    var selectedCategory by remember { mutableStateOf(initialCategory) }
-    var searchQuery by remember { mutableStateOf("") }
-    var favorites by remember { mutableStateOf(FavoritesManager.getFavorites(context)) }
-    var sortBy by remember { mutableStateOf("Newest") }
-    var showSortSheet by remember { mutableStateOf(false) }
-
-    val scope = rememberCoroutineScope()
-    var isRefreshing by remember { mutableStateOf(false) }
-
-    val categories = remember(apps) {
-        val baseCategories = mutableSetOf("All", "Updates", "Installed", "Favorites")
-        apps.forEach { app -> if (app.category.isNotBlank()) baseCategories.add(app.category) }
-        baseCategories.toList()
-    }
-
-    val baseFiltered = apps.filter { app ->
-        val isFavTab = selectedCategory == "Favorites"
-        val isUpdatesTab = selectedCategory == "Updates"
-        val isInstalledTab = selectedCategory == "Installed"
-
-        val matchesCategory = when {
-            isFavTab -> favorites.contains(app.id)
-            isUpdatesTab -> app.isUpdateAvailable
-            isInstalledTab -> app.isInstalled
-            else -> selectedCategory == "All" || app.category.equals(selectedCategory, ignoreCase = true)
-        }
-
-        // Search Logic: Instantly filter by name
-        val matchesSearch = searchQuery.isBlank() || app.name.contains(searchQuery, ignoreCase = true)
-        matchesCategory && matchesSearch
-    }
-
-    val filteredApps = when (sortBy) {
-        "A-Z" -> baseFiltered.sortedBy { it.name.lowercase() }
-        "Z-A" -> baseFiltered.sortedByDescending { it.name.lowercase() }
-        else -> baseFiltered.reversed() // Newest first
-    }
-
-    Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
-        Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-
-            // ========================================
-            // TOP HEADER (Logo, Title, Actions)
-            // ========================================
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // App Logo (Using your drawable)
-                Image(
-                    painter = painterResource(id = R.drawable.ic_lumo_logo),
-                    contentDescription = "Lumo Logo",
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Lumo Store",
-                        color = textColor,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Text(
-                        text = "Open Source. No Limits.",
-                        color = textColor.copy(alpha = 0.5f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                // Submit Button (+)
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(surfaceColor)
-                        .border(1.dp, textColor.copy(alpha = 0.08f), CircleShape)
-                        .clickable { onSubmitClick() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Submit App", tint = textColor, modifier = Modifier.size(20.dp))
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Profile Avatar
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .border(1.5.dp, primaryColor.copy(alpha = 0.5f), CircleShape)
-                        .clickable { onProfileClick() }
-                ) {
-                    UserAvatar(
-                        avatarIndex = avatarIndex,
-                        primaryColor = primaryColor,
-                        secondaryColor = secondaryColor,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-
-            // ========================================
-            // SEARCH BAR
-            // ========================================
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(surfaceColor)
-                    .border(1.dp, textColor.copy(alpha = 0.05f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Search, contentDescription = "Search", tint = textColor.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(10.dp))
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it }, // Instant filtering
-                    textStyle = TextStyle(color = textColor, fontSize = 14.sp),
-                    cursorBrush = SolidColor(primaryColor),
-                    modifier = Modifier.weight(1f),
-                    decorationBox = { innerTextField ->
-                        if (searchQuery.isEmpty()) {
-                            Text("Search apps by name...", color = textColor.copy(alpha = 0.4f), fontSize = 14.sp)
-                        }
-                        innerTextField()
-                    }
-                )
-
-                // Filter/Sort Icon
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .clickable { showSortSheet = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Tune, contentDescription = "Filter", tint = primaryColor, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ========================================
-            // MAIN SCROLLABLE CONTENT
-            // ========================================
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = {
-                    isRefreshing = true
-                    viewModel.loadApps()
-                    scope.launch {
-                        delay(1200)
-                        isRefreshing = false
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            ) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-                    contentPadding = PaddingValues(bottom = 100.dp)
-                ) {
-                    // Rate-limit banner
-                    if (rateLimitMessage != null) {
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 6.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFFFFF3CD))
-                                    .border(1.dp, Color(0xFFFFEBAA), RoundedCornerShape(14.dp))
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Outlined.Warning, contentDescription = null, tint = Color(0xFF856404), modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "API Limit: $rateLimitMessage",
-                                    color = Color(0xFF856404),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f)
-                                )
+            activeDeveloperUsername?.let { username ->
+                DeveloperProfileSheet(
+                    username = username,
+                    profileData = developerProfile,
+                    isLoading = developerLoading,
+                    onTrackRepo = { repo ->
+                        scope.launch {
+                            val res = viewModel.trackGitHubSummary(repo)
+                            res.onSuccess { tracked ->
+                                activeDeveloperUsername = null
+                                viewModel.clearDeveloperProfile()
+                                openDetail(tracked)
                             }
                         }
+                    },
+                    onDismiss = {
+                        activeDeveloperUsername = null
+                        viewModel.clearDeveloperProfile()
                     }
+                )
+            }
 
-                    // Categories (Squircle Icons)
-                    item {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            if (showSentinelSheet) {
+                SentinelSheet(
+                    report = sentinelReport,
+                    isScanning = sentinelScanning,
+                    progress = sentinelProgress,
+                    onStartScan = { viewModel.runSentinelScan() },
+                    onDismiss = { showSentinelSheet = false }
+                )
+            }
+
+            // Custom Lumo Download Progress Dialog (auto-closes upon verified completion)
+            val dialogTask = remember(downloadTasks, activeDialogTaskId) {
+                activeDialogTaskId?.let { id -> downloadTasks.firstOrNull { it.taskId == id } }
+            }
+            if (dialogTask != null && dialogTask.status != DownloadStatus.Cancelled) {
+                LumoDownloadDialog(
+                    task = dialogTask,
+                    onPause = { downloadViewModel.pauseDownload(context, dialogTask.taskId) },
+                    onResume = { downloadViewModel.resumeDownload(context, dialogTask.taskId) },
+                    onRetry = { downloadViewModel.retryTask(context, dialogTask.taskId) },
+                    onCancel = { downloadViewModel.cancelTask(context, dialogTask.taskId) },
+                    onHideToBackground = { downloadViewModel.dismissDownloadDialog() }
+                )
+            }
+
+            // Android 8+ Install Unknown Apps Permission Recovery Dialog
+            permissionRequiredTask?.let { permTask ->
+                Dialog(
+                    onDismissRequest = { downloadViewModel.clearPermissionPrompt() },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    LumoSurfaceCard(
+                        modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 420.dp),
+                        cornerRadius = 26.dp,
+                        accentGlow = MaterialTheme.colorScheme.primary
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(categories) { catName ->
-                                val sel = catName == selectedCategory
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .width(64.dp)
-                                        .clickable { selectedCategory = catName }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(44.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(58.dp)
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .background(if (sel) primaryColor else surfaceColor)
-                                            .border(1.dp, if (sel) Color.Transparent else textColor.copy(alpha = 0.05f), RoundedCornerShape(18.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                    Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = categoryIconFor(catName),
-                                            contentDescription = catName,
-                                            tint = if (sel) Color.White else textColor,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = catName,
-                                        color = if (sel) primaryColor else textColor.copy(alpha = 0.7f),
-                                        fontSize = 11.sp,
-                                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(20.dp))
-                    }
-
-                    // Featured Apps Carousel
-                    if (selectedCategory == "All" && searchQuery.isBlank() && filteredApps.size >= 2) {
-                        item {
-                            Column(modifier = Modifier.padding(bottom = 20.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "Featured Apps",
-                                        color = textColor,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 20.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    items(filteredApps.take(6)) { app ->
-                                        FeaturedAppCard(
-                                            app = app,
-                                            primaryColor = primaryColor,
-                                            secondaryColor = secondaryColor,
-                                            textColor = textColor,
-                                            surfaceColor = surfaceColor,
-                                            onClick = { onAppClick(app) },
-                                            onInstallClick = { onAppClick(app) }
+                                            Icons.Default.Security,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
-                            }
-                        }
-                    }
-
-                    // Top Free / All Apps List
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (selectedCategory == "All") "Top Free Apps" else selectedCategory,
-                                color = textColor,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(surfaceColor)
-                                    .clickable { showSortSheet = true }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Sort, "Sort", tint = textColor, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(sortBy, color = textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-
-                    // Apps list
-                    if (loading && apps.isEmpty()) {
-                        items(4) {
-                            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
-                                ShimmerAppCard()
-                            }
-                        }
-                    } else if (filteredApps.isEmpty()) {
-                        item {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(48.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(Icons.Outlined.SearchOff, null, tint = primaryColor.copy(alpha = 0.5f), modifier = Modifier.size(48.dp))
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text("No apps found", color = textColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                if (searchQuery.isNotBlank()) {
-                                    Text("Try a different name", color = textColor.copy(alpha = 0.5f), fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    } else {
-                        itemsIndexed(filteredApps) { index, app ->
-                            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
-                                TopFreeAppCard(
-                                    rank = index + 1,
-                                    app = app,
-                                    primaryColor = primaryColor,
-                                    secondaryColor = secondaryColor,
-                                    textColor = textColor,
-                                    surfaceColor = surfaceColor,
-                                    onClick = { onAppClick(app) },
-                                    onInstallClick = { onAppClick(app) }
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    "Permission Needed to Install",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ========================================
-        // SORT BOTTOM SHEET
-        // ========================================
-        if (showSortSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showSortSheet = false },
-                containerColor = surfaceColor,
-                contentColor = textColor
-            ) {
-                Column(modifier = Modifier.padding(24.dp)) {
-                    Text("Sort Apps By", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
-                    listOf(
-                        "Newest" to Icons.Default.NewReleases,
-                        "A-Z" to Icons.Default.SortByAlpha,
-                        "Z-A" to Icons.Default.SortByAlpha
-                    ).forEach { (option, icon) ->
-                        val isSelected = sortBy == option
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (isSelected) primaryColor.copy(alpha = 0.10f) else Color.Transparent)
-                                .clickable { sortBy = option; showSortSheet = false }
-                                .padding(vertical = 12.dp, horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) primaryColor.copy(alpha = 0.15f) else textColor.copy(alpha = 0.06f)),
-                                contentAlignment = Alignment.Center
+                            Text(
+                                text = "${permTask.app.name} finished downloading, but Android requires enabling \"Install unknown apps\" for Lumo Store before launching the installer.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(icon, null, tint = if (isSelected) primaryColor else textColor.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+                                OutlinedButton(
+                                    onClick = { downloadViewModel.clearPermissionPrompt() },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f).height(44.dp)
+                                ) {
+                                    Text("Later", fontWeight = FontWeight.SemiBold)
+                                }
+                                Button(
+                                    onClick = {
+                                        resumeInstallTaskIdAfterPermission = permTask.taskId
+                                        downloadViewModel.clearPermissionPrompt()
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(
+                                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                        Uri.parse("package:${context.packageName}")
+                                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                )
+                                            }.onFailure {
+                                                Toast.makeText(context, "Open Settings > Apps > Lumo Store > Install unknown apps", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f).height(44.dp)
+                                ) {
+                                    Text("Allow Install", fontWeight = FontWeight.Bold)
+                                }
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(option, fontSize = 15.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal, color = if (isSelected) primaryColor else textColor, modifier = Modifier.weight(1f))
-                            if (isSelected) Icon(Icons.Default.CheckCircle, null, tint = primaryColor, modifier = Modifier.size(20.dp))
                         }
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
+                }
+            }
+
+            // Lifecycle-aware, exactly-once auto-install when download completes on relevant foreground screen
+            LaunchedEffect(pendingInstallPrompt?.eventId, isAppForeground, currentRoute) {
+                val prompt = pendingInstallPrompt ?: return@LaunchedEffect
+                if (!isAppForeground) return@LaunchedEffect
+
+                val detailArg = navBackStackEntry?.arguments?.getString("name")?.let { Uri.decode(it) }
+                val isOnMatchingDetail = currentRoute?.startsWith("detail") == true &&
+                        (detailArg == prompt.app.id || detailArg == prompt.app.name)
+                val isOnDownloads = currentRoute == "downloads"
+                val isOnInitiatingScreen = prompt.sourceRoute.isNotBlank() &&
+                        currentRoute == prompt.sourceRoute &&
+                        currentRoute?.startsWith("detail") != true
+
+                // Always consume completion event cleanly once in foreground so it never triggers duplicates
+                downloadViewModel.consumePendingInstallPrompt(prompt.eventId)
+
+                if (isOnMatchingDetail || isOnDownloads || isOnInitiatingScreen) {
+                    kotlinx.coroutines.delay(250)
+                    downloadViewModel.installTaskApk(context, prompt.taskId)
                 }
             }
         }
     }
-}
-
-// ========================================
-// NEW PREMIUM FEATURED CARD
-// ========================================
-@Composable
-fun FeaturedAppCard(
-    app: AppInfo,
-    primaryColor: Color,
-    secondaryColor: Color,
-    textColor: Color,
-    surfaceColor: Color,
-    onClick: () -> Unit = {},
-    onInstallClick: () -> Unit = {}
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (isPressed) 0.96f else 1f, label = "scale")
-
-    Box(
-        modifier = Modifier
-            .width(160.dp)
-            .height(200.dp)
-            .scale(scale)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        primaryColor.copy(alpha = 0.15f),
-                        secondaryColor.copy(alpha = 0.05f),
-                        surfaceColor
-                    )
-                )
-            )
-            .border(1.dp, primaryColor.copy(alpha = 0.2f), RoundedCornerShape(24.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null
-            ) { onClick() }
-            .padding(16.dp)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // App Icon
-            AsyncImage(
-                model = app.icon,
-                contentDescription = app.name,
-                modifier = Modifier
-                    .size(60.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(16.dp))
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // App Name & Category
-            Text(
-                app.name,
-                color = textColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                app.category,
-                color = textColor.copy(alpha = 0.6f),
-                fontSize = 12.sp,
-                maxLines = 1
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Actual Downloads Count
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.FileDownload,
-                    contentDescription = null,
-                    tint = textColor.copy(alpha = 0.5f),
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (app.downloadCount > 0) formatDownloads(app.downloadCount) else "New",
-                    color = textColor.copy(alpha = 0.7f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Install Button
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.horizontalGradient(listOf(primaryColor, secondaryColor)))
-                    .clickable { onInstallClick() }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "View",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-// ========================================
-// NEW PREMIUM VERTICAL LIST CARD (Top Free)
-// ========================================
-@Composable
-fun TopFreeAppCard(
-    rank: Int,
-    app: AppInfo,
-    primaryColor: Color,
-    secondaryColor: Color,
-    textColor: Color,
-    surfaceColor: Color,
-    onClick: () -> Unit = {},
-    onInstallClick: () -> Unit = {}
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Rank Number
-        Text(
-            text = "$rank",
-            color = if (rank <= 3) primaryColor else textColor.copy(alpha = 0.5f),
-            fontSize = if (rank <= 3) 20.sp else 18.sp,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.width(28.dp),
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        // App Icon
-        AsyncImage(
-            model = app.icon,
-            contentDescription = app.name,
-            modifier = Modifier
-                .size(54.dp)
-                .clip(RoundedCornerShape(14.dp))
-        )
-
-        Spacer(modifier = Modifier.width(14.dp))
-
-        // App Info
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                app.name,
-                color = textColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                app.description.ifBlank { app.category },
-                color = textColor.copy(alpha = 0.5f),
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            // Actual Downloads Count
-            if (app.downloadCount > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Icon(Icons.Default.FileDownload, null, tint = textColor.copy(alpha = 0.5f), modifier = Modifier.size(12.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(formatDownloads(app.downloadCount), color = textColor.copy(alpha = 0.7f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Action Button (Open/Install)
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (app.isInstalled) textColor.copy(alpha = 0.1f) else primaryColor.copy(alpha = 0.15f))
-                .clickable { onInstallClick() }
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = if (app.isInstalled) "Open" else "Get",
-                color = if (app.isInstalled) textColor else primaryColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-// ========================================
-// CATEGORY ICON MAPPER
-// ========================================
-private fun categoryIconFor(name: String): ImageVector = when (name.lowercase()) {
-    "all" -> Icons.Default.GridView
-    "installed" -> Icons.Default.DownloadDone
-    "updates" -> Icons.Default.SystemUpdate
-    "favorites" -> Icons.Default.Favorite
-    "educational", "education", "learning" -> Icons.Default.School
-    "games", "game" -> Icons.Default.SportsEsports
-    "tools", "utility", "utilities" -> Icons.Default.Build
-    "social" -> Icons.Default.People
-    "media", "music", "video" -> Icons.Default.PlayArrow
-    "developer" -> Icons.Default.Code
-    "productivity" -> Icons.Default.CheckCircle
-    "art" -> Icons.Default.Brush
-    else -> Icons.Default.Category
 }

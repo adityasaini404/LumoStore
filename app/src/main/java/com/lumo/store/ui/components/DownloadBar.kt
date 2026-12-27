@@ -1,10 +1,10 @@
 package com.lumo.store.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,38 +12,140 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.InstallMobile
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.lumo.store.viewmodel.DownloadState
 import com.lumo.store.viewmodel.DownloadStatus
+
+/**
+ * Slim, sleek animated progress track strictly driven by real download telemetry.
+ */
+@Composable
+fun LumoAnimatedSeekProgress(
+    progress: Float,
+    isIndeterminate: Boolean,
+    isPaused: Boolean = false,
+    isError: Boolean = false,
+    isCompleted: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (isCompleted) 1f else progress.coerceIn(0f, 1f),
+        animationSpec = tween(180),
+        label = "seek_progress"
+    )
+    val shimmer = rememberInfiniteTransition(label = "seek_shimmer")
+    val pulsePos by shimmer.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1250, easing = LinearEasing), RepeatMode.Restart),
+        label = "pulse_pos"
+    )
+
+    val trackBg = colors.surfaceContainerHighest.copy(alpha = 0.9f)
+    val activeColors = when {
+        isError -> listOf(colors.error, colors.error.copy(alpha = 0.78f))
+        isCompleted -> listOf(colors.tertiary, colors.secondary)
+        isPaused -> listOf(colors.secondary.copy(alpha = 0.75f), colors.outline)
+        else -> listOf(colors.primary, colors.secondary)
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(6.dp)
+    ) {
+        val barH = 3.dp.toPx()
+        val topY = (size.height - barH) / 2f
+        val radius = CornerRadius(barH / 2f, barH / 2f)
+
+        // Slim background track
+        drawRoundRect(
+            color = trackBg,
+            topLeft = Offset(0f, topY),
+            size = Size(size.width, barH),
+            cornerRadius = radius
+        )
+
+        if (isIndeterminate && !isPaused && !isError && !isCompleted) {
+            val segW = size.width * 0.28f
+            val startX = (size.width + segW) * pulsePos - segW
+            val clampedStart = startX.coerceIn(0f, size.width)
+            val clampedEnd = (startX + segW).coerceIn(0f, size.width)
+            val drawW = (clampedEnd - clampedStart).coerceAtLeast(0f)
+            if (drawW > 0f) {
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(activeColors),
+                    topLeft = Offset(clampedStart, topY),
+                    size = Size(drawW, barH),
+                    cornerRadius = radius
+                )
+            }
+        } else {
+            val fillW = (size.width * animatedProgress).coerceIn(0f, size.width)
+            if (fillW > 0f) {
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(activeColors),
+                    topLeft = Offset(0f, topY),
+                    size = Size(fillW, barH),
+                    cornerRadius = radius
+                )
+                if (!isCompleted && !isPaused && !isError && fillW > 4.dp.toPx()) {
+                    // Delicate leading sheen on the slim track
+                    drawCircle(
+                        color = colors.secondary.copy(alpha = 0.35f),
+                        radius = 3.5.dp.toPx(),
+                        center = Offset(fillW.coerceAtMost(size.width - 2.dp.toPx()), size.height / 2f)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.9f),
+                        radius = 1.8.dp.toPx(),
+                        center = Offset(fillW.coerceAtMost(size.width - 2.dp.toPx()), size.height / 2f)
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun DownloadBar(
     state: DownloadState,
     onInstall: () -> Unit,
+    onPause: () -> Unit = {},
+    onResume: () -> Unit = {},
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
     onDismiss: () -> Unit,
+    onOpenDownloads: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
@@ -53,66 +155,49 @@ fun DownloadBar(
         modifier = modifier
     ) {
         val app = state.app ?: return@AnimatedVisibility
-        val primary = MaterialTheme.colorScheme.primary
-        val secondary = MaterialTheme.colorScheme.secondary
-        val surface = MaterialTheme.colorScheme.surface
-        val onSurface = MaterialTheme.colorScheme.onSurface
+        val colors = MaterialTheme.colorScheme
 
-        val isDownloading = state.status == DownloadStatus.Downloading
-        val isDone = state.status == DownloadStatus.Downloaded ||
-                state.status == DownloadStatus.Installing ||
-                state.status == DownloadStatus.Completed
-        val isError = state.status == DownloadStatus.Error
+        val isDownloading = state.status == DownloadStatus.Downloading || state.status == DownloadStatus.Queued
+        val isPaused = state.status == DownloadStatus.Paused
+        val isDone = state.status == DownloadStatus.Completed || state.status == DownloadStatus.Installing
+        val isError = state.status == DownloadStatus.Failed
+        val hasKnownTotal = state.totalBytes > 0L
 
-        Box(
+        val queueSuffix = if (state.queuedCount > 0) " (+${state.queuedCount} queued)" else ""
+
+        Surface(
+            color = colors.surfaceContainerHigh,
+            shape = RoundedCornerShape(24.dp),
+            tonalElevation = 8.dp,
+            shadowElevation = 14.dp,
+            border = BorderStroke(
+                width = 1.dp,
+                color = when {
+                    isError -> colors.error.copy(alpha = 0.45f)
+                    isDone -> colors.tertiary.copy(alpha = 0.45f)
+                    else -> colors.primary.copy(alpha = 0.3f)
+                }
+            ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(surface)
-                .border(1.dp, onSurface.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
-                .padding(14.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clickable { onOpenDownloads() }
         ) {
-            Column {
+            Column(modifier = Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(52.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isDownloading) {
-                            val glow = rememberInfiniteTransition(label = "glow")
-                            val alpha by glow.animateFloat(
-                                initialValue = 0.2f,
-                                targetValue = 0.6f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(1000, easing = FastOutSlowInEasing),
-                                    repeatMode = RepeatMode.Reverse
-                                ),
-                                label = "glow_alpha"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                                    .background(primary.copy(alpha = alpha))
-                            )
-                        }
-                        AsyncImage(
-                            model = app.icon,
-                            contentDescription = app.name,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                        )
-                    }
+                    AppIconView(
+                        iconUrl = app.icon,
+                        appName = app.name,
+                        size = 42.dp,
+                        cornerRadius = 12.dp
+                    )
 
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = app.name,
-                            color = onSurface,
+                            text = "${app.name}$queueSuffix",
+                            color = colors.onSurface,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -122,152 +207,139 @@ fun DownloadBar(
                         Text(
                             text = when {
                                 isError -> state.errorMessage ?: "Download failed"
+                                isPaused -> "Paused · ${(state.progress * 100).toInt()}%"
+                                state.status == DownloadStatus.Queued -> "Queued…"
                                 isDownloading -> {
-                                    val variantLabel = state.variant?.let { " · ${it.archLabel}" } ?: ""
-                                    "Downloading$variantLabel"
+                                    val arch = state.variant?.arch?.let { " · $it" } ?: ""
+                                    if (hasKnownTotal) "Downloading ${(state.progress * 100).toInt()}%$arch"
+                                    else "Downloading$arch"
                                 }
-                                state.status == DownloadStatus.Downloaded -> "Downloaded — preparing installer..."
-                                state.status == DownloadStatus.Installing -> "Opening installer..."
-                                else -> "Complete"
+                                state.isInstalled -> "Installed"
+                                state.status == DownloadStatus.Installing -> "Installing package…"
+                                else -> "Ready to install"
                             },
-                            color = if (isError) Color(0xFFEF4444) else onSurface.copy(alpha = 0.6f),
-                            fontSize = 11.sp,
+                            color = if (isError) colors.error else colors.onSurfaceVariant,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
-                    if (isDownloading) {
-                        Text(
-                            text = "${(state.progress * 100).toInt()}%",
-                            color = primary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                    } else if (isDone) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Brush.horizontalGradient(listOf(primary, secondary)))
-                                .clickable { onInstall() }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                    when {
+                        isDownloading -> {
+                            FilledTonalIconButton(onClick = onPause, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Pause, "Pause", modifier = Modifier.size(17.dp))
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            FilledTonalIconButton(onClick = onCancel, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Close, "Cancel", modifier = Modifier.size(17.dp))
+                            }
+                        }
+                        isPaused -> {
+                            FilledTonalIconButton(onClick = onResume, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.PlayArrow, "Resume", modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            FilledTonalIconButton(onClick = onCancel, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Close, "Cancel", modifier = Modifier.size(17.dp))
+                            }
+                        }
+                        isDone -> {
+                            Button(
+                                onClick = onInstall,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.height(36.dp)
+                            ) {
                                 Icon(
-                                    Icons.Default.KeyboardArrowDown,
+                                    imageVector = if (state.isInstalled) Icons.Default.CheckCircle else Icons.Default.InstallMobile,
                                     contentDescription = "Install",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(Modifier.width(5.dp))
                                 Text(
-                                    "Install",
-                                    color = Color.White,
+                                    if (state.isInstalled) "Installed" else "Install",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                         }
-                    } else if (isError) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(onSurface.copy(alpha = 0.08f))
-                                .clickable { onDismiss() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Close",
-                                tint = onSurface.copy(alpha = 0.7f),
-                                modifier = Modifier.size(16.dp)
-                            )
+                        isError -> {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                FilledTonalButton(
+                                    onClick = onRetry,
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(34.dp)
+                                ) {
+                                    Icon(Icons.Default.Refresh, null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Retry", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Default.Close, "Dismiss", modifier = Modifier.size(16.dp))
+                                }
+                            }
                         }
                     }
                 }
 
-                if (isDownloading || isDone) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                if (isDownloading || isPaused || isDone) {
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(onSurface.copy(alpha = 0.08f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(state.progress.coerceIn(0f, 1f))
-                                .clip(RoundedCornerShape(50))
-                                .background(Brush.horizontalGradient(listOf(primary, secondary)))
-                        )
-                        if (isDownloading) {
-                            val shimmer = rememberInfiniteTransition(label = "shimmer")
-                            val x by shimmer.animateFloat(
-                                initialValue = -100f,
-                                targetValue = 400f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(1200, easing = LinearEasing),
-                                    repeatMode = RepeatMode.Restart
-                                ),
-                                label = "shimmer_x"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(state.progress.coerceIn(0f, 1f))
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        Brush.linearGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                Color.White.copy(alpha = 0.5f),
-                                                Color.Transparent
-                                            ),
-                                            start = androidx.compose.ui.geometry.Offset(x, 0f),
-                                            end = androidx.compose.ui.geometry.Offset(x + 100f, 0f)
-                                        )
-                                    )
-                            )
-                        }
-                    }
+                    LumoAnimatedSeekProgress(
+                        progress = state.progress,
+                        isIndeterminate = isDownloading && !hasKnownTotal,
+                        isPaused = isPaused,
+                        isCompleted = isDone
+                    )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${formatBytes(state.bytesDownloaded)} / ${formatBytes(state.totalBytes)}",
-                            color = onSurface.copy(alpha = 0.6f),
-                            fontSize = 10.sp
-                        )
+                        val sizeText = when {
+                            hasKnownTotal -> "${FormatUtils.formatBytes(state.bytesDownloaded)} / ${FormatUtils.formatBytes(state.totalBytes)}"
+                            state.bytesDownloaded > 0L -> "${FormatUtils.formatBytes(state.bytesDownloaded)} downloaded"
+                            else -> "Connecting…"
+                        }
+                        Text(text = sizeText, color = colors.onSurfaceVariant, fontSize = 11.sp)
                         if (isDownloading && state.speedBytesPerSec > 0) {
+                            val etaPart = if (hasKnownTotal && state.etaSeconds > 0) " · ${formatEta(state.etaSeconds)} left" else ""
                             Text(
-                                text = "${formatBytes(state.speedBytesPerSec)}/s · ${formatEta(state.etaSeconds)} left",
-                                color = onSurface.copy(alpha = 0.6f),
-                                fontSize = 10.sp,
+                                text = "${FormatUtils.formatBytes(state.speedBytesPerSec)}/s$etaPart",
+                                color = colors.primary,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
+                        } else if (isDone) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.DownloadDone, null, tint = colors.tertiary, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Verified", color = colors.tertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
+                    }
+                } else if (isError) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.ErrorOutline, null, tint = colors.error, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Tap Retry or open Downloads to inspect",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }
         }
     }
-}
-
-private fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 KB"
-    val mb = bytes / (1024.0 * 1024.0)
-    return if (mb >= 1.0) String.format("%.1f MB", mb) else "${bytes / 1024} KB"
 }
 
 private fun formatEta(seconds: Int): String {

@@ -14,21 +14,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ShimmerAppCard() {
-    // ⬇️ थीम के हिसाब से डायनामिक रंग
+fun rememberShimmerBrush(): Brush {
     val textColor = MaterialTheme.colorScheme.onSurface
-
-    // शिमर के रंग (अब लाइट और डार्क दोनों में एकदम हल्के और सॉफ्ट दिखेंगे)
     val shimmerColors = listOf(
         textColor.copy(alpha = 0.05f),
-        textColor.copy(alpha = 0.12f),
+        textColor.copy(alpha = 0.13f),
         textColor.copy(alpha = 0.05f)
     )
 
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateAnim = transition.animateFloat(
         initialValue = 0f,
-        targetValue = 1000f,
+        targetValue = 1200f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
@@ -36,42 +33,54 @@ fun ShimmerAppCard() {
         label = "shimmer_translate"
     )
 
-    val brush = Brush.linearGradient(
+    return Brush.linearGradient(
         colors = shimmerColors,
         start = Offset.Zero,
         end = Offset(x = translateAnim.value, y = translateAnim.value)
     )
+}
 
-    // ⬇️ यहाँ GlassCard का इस्तेमाल किया है ताकि यह AppCard जैसा ही दिखे
-    GlassCard(
-        modifier = Modifier.fillMaxWidth()
+@Composable
+fun ShimmerHeroBanner() {
+    val brush = rememberShimmerBrush()
+    LumoSurfaceCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .height(210.dp),
+        cornerRadius = 26.dp
     ) {
+        Box(modifier = Modifier.fillMaxSize().background(brush))
+    }
+}
+
+@Composable
+fun ShimmerAppCard() {
+    val brush = rememberShimmerBrush()
+
+    LumoSurfaceCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
         Row(
             modifier = Modifier
                 .padding(14.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Icon Skeleton
             Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(brush)
             )
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Text Skeleton (डेवलपर नाम और साइज़ वाली लाइनें)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(modifier = Modifier.width(60.dp).height(10.dp).clip(RoundedCornerShape(4.dp)).background(brush))
-                Box(modifier = Modifier.width(140.dp).height(16.dp).clip(RoundedCornerShape(4.dp)).background(brush))
-                Box(modifier = Modifier.width(100.dp).height(12.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(modifier = Modifier.width(140.dp).height(15.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                Box(modifier = Modifier.width(190.dp).height(11.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                Box(modifier = Modifier.width(90.dp).height(10.dp).clip(RoundedCornerShape(4.dp)).background(brush))
             }
-
-            // Button Skeleton (Get बटन जैसा)
+            Spacer(modifier = Modifier.width(10.dp))
             Box(
                 modifier = Modifier
-                    .width(60.dp)
+                    .width(64.dp)
                     .height(32.dp)
                     .clip(RoundedCornerShape(50))
                     .background(brush)

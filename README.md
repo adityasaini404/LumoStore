@@ -135,7 +135,7 @@ Explore the interface — select any screenshot to view it in full size.
 <br /><br />
 <strong>🎨 Themes</strong>
 <br />
-<sub>Explore 13+ handcrafted themes</sub>
+<sub>Curated Material 3 &amp; Dynamic Color</sub>
 </td>
 </tr>
 </table>
@@ -154,16 +154,15 @@ Explore the interface — select any screenshot to view it in full size.
 
 | Feature | Description |
 |---|---|
-| 🔍 **Smart Discovery** | Search, browse categories, and explore featured apps. |
-| ⚡ **Mirror-Powered Catalog** | Prepared release metadata served through `mirror.json`. |
-| 🎨 **13+ Themes** | Dark, Light, AMOLED, Ocean, Cyberpunk, Forest, Sunset, Sakura, Dracula, Nord, Coffee, and iPhone-inspired themes. |
-| 👤 **Custom Profile** | Choose a display name and a hand-drawn Robot, Cat, Astronaut, or Alien avatar. |
-| 🛡️ **VirusTotal Links** | Open an APK scan when a corresponding scan is available. |
-| 🔑 **Optional GitHub Token** | Use without a personal token; an optional PAT can support higher API limits for compatible requests. |
-| 📦 **Native Install Flow** | Download APK files with progress tracking and an installation flow. |
-| ➕ **Community Submissions** | Submit app suggestions through the in-app contribution flow. |
-| ❤️ **Favorites** | Keep preferred apps easy to find. |
-| 🌐 **Open Source** | Public source code under the MIT license. |
+| 🔍 **Smart Discovery** | Search, filter by forge or sort order, and explore curated collections & featured releases. |
+| ⚡ **Zero-Token Multi-Forge** | Pulls releases from **GitHub, GitLab, Codeberg & Direct APKs** via `mirror.json` with web fallback—no PAT required. |
+| ⬇️ **Inline Live Downloads** | Resumable HTTP-range download queue inside app cards & the Store home deck, auto-deleting APKs after install. |
+| 🔬 **APK X-Ray & Sentinel** | Inspect native ABIs, 16 KB ELF alignment, release SHA-256 digests, permissions, and trackers offline. |
+| 🎨 **Curated Material 3 Themes** | Four signature palettes (`Lumo Nocturne`, `Lumo Daylight`, `AMOLED`, `Obsidian Mint`) + `System Default` & Android 12+ `Material You`. |
+| 👤 **Custom Profile** | Choose your display name, role, bio, and one of 8 hand-drawn avatars—all rendered on Canvas. |
+| ➕ **Auto-Filled Publishing** | Paste a repository URL to auto-fetch metadata, `logo`/`icon` PNGs & screenshots and open a pre-filled `apps.json` GitHub issue. |
+| 🛡️ **VirusTotal Links** | Verify release download URLs with one tap across security engines. |
+| 💜 **Open & Independent** | 100% tracker-free MIT-licensed code. Support Aditya directly via UPI (`adityasaini404@ptaxis`). |
 
 ---
 
@@ -205,6 +204,49 @@ Browse · Search · Discover
 - **Catalog:** JSON and a generated release mirror
 - **Automation:** GitHub Actions
 - **License:** MIT
+
+---
+
+## 🏷️ Developer Badges (For Your README)
+
+Published an app on Lumo Store? Add the official **Get it on Lumo Store** badge to your repository's `README.md` or website!
+
+<table>
+<tr>
+<td align="center" valign="middle">
+<img src="assets/badges/get-it-on-lumo-store.svg" alt="Get it on Lumo Store (Dark)" height="60" /><br /><br />
+<sub><strong>Dark Pill (Default)</strong></sub>
+</td>
+<td align="center" valign="middle">
+<img src="assets/badges/get-it-on-lumo-store-light.svg" alt="Get it on Lumo Store (Light)" height="60" /><br /><br />
+<sub><strong>Light Pill</strong></sub>
+</td>
+<td align="center" valign="middle">
+<img src="assets/badges/available-on-lumo-store.svg" alt="Available on Lumo Store (Compact)" height="44" /><br /><br />
+<sub><strong>Compact Pill</strong></sub>
+</td>
+</tr>
+</table>
+
+### Markdown Snippet (Dark Pill)
+
+```markdown
+[![Get it on Lumo Store](https://adityasaini404.github.io/LumoStore/badges/get-it-on-lumo-store.svg)](https://github.com/YOUR_USERNAME/YOUR_REPO)
+```
+
+### Markdown Snippet (Light Pill)
+
+```markdown
+[![Get it on Lumo Store](https://adityasaini404.github.io/LumoStore/badges/get-it-on-lumo-store-light.svg)](https://github.com/YOUR_USERNAME/YOUR_REPO)
+```
+
+### Compact Inline Badge
+
+```markdown
+[![Available on Lumo Store](https://adityasaini404.github.io/LumoStore/badges/available-on-lumo-store.svg)](https://github.com/YOUR_USERNAME/YOUR_REPO)
+```
+
+> **Tip:** PNG equivalents (`.png` instead of `.svg`) and HTML snippets are also available directly inside the Lumo Store app under **Publish App** and **App Details → Developer README Badge**!
 
 ---
 

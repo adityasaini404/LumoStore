@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lumo Store — Next-Gen App Store</title>
-    <meta name="description" content="Discover, install, and update open-source Android apps. No trackers, no rate limits, 100% transparent.">
-    
+    <title>Lumo Store — Open-Source Android App Store</title>
+    <meta name="description" content="Discover, install, and update open-source Android apps from GitHub, GitLab & Codeberg. Zero trackers, APK X-Ray audits, Material 3 Expressive UI.">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
-    
+
     <link rel="icon" type="image/png" href="assets/ic_lumo_logo.png">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -31,16 +31,19 @@
                 <img src="assets/ic_lumo_logo.png" alt="Lumo Logo" class="brand-logo">
                 <span>Lumo Store</span>
             </a>
-            
+
             <div class="nav-links" id="navLinks">
                 <a href="#features" class="interactive">Features</a>
+                <a href="#catalog" class="interactive">Catalog</a>
                 <a href="#screenshots" class="interactive">Screenshots</a>
+                <a href="#badges" class="interactive">Badges</a>
+                <a href="#support" class="interactive">Support</a>
                 <a href="#download" class="interactive">Download</a>
-                <a href="https://github.com/adityasaini404/LumoStore" target="_blank" class="github-btn interactive">
+                <a href="https://github.com/adityasaini404/LumoStore" target="_blank" rel="noopener" class="github-btn interactive">
                     <span class="material-symbols-outlined">code</span> GitHub
                 </a>
             </div>
-            
+
             <div class="nav-actions">
                 <button id="theme-toggle" class="theme-btn interactive" aria-label="Toggle Theme">
                     <span class="material-symbols-outlined" id="theme-icon">light_mode</span>
@@ -59,36 +62,38 @@
         <div class="hero-content">
             <div class="badge reveal">
                 <span class="dot"></span>
-                <span id="app-version">Fetching latest version...</span>
+                <span id="app-version">v4.0.0 · Open Source Release</span>
             </div>
-            
+
             <h1 class="hero-title reveal">
                 Discover apps that<br>
                 <span class="gradient-text">respect you</span>
             </h1>
-            
+
             <p class="hero-subtitle reveal">
-                Lumo Store is a free, open-source app store for Android.<br>
-                No trackers. No rate limits. No login walls.
+                A native Material 3 open-source app store for Android.<br>
+                GitHub · GitLab · Codeberg · Zero trackers · No tokens needed.
             </p>
-            
+
             <div class="hero-actions reveal">
-                <a href="https://github.com/adityasaini404/LumoStore/releases/latest/download/lumostore.apk" id="download-btn" class="btn btn-primary interactive">
+                <a href="https://github.com/adityasaini404/LumoStore/releases/latest" id="download-btn" class="btn btn-primary interactive" target="_blank" rel="noopener">
                     <span class="material-symbols-outlined">download</span>
                     Download Latest APK
                 </a>
-                <a href="https://github.com/adityasaini404/LumoStore" target="_blank" class="btn btn-secondary interactive">
-                    <span class="material-symbols-outlined">code</span>
-                    View Source
+                <a href="https://github.com/adityasaini404/lumo-store-apps/issues/new" target="_blank" rel="noopener" class="btn btn-secondary interactive">
+                    <span class="material-symbols-outlined">add_circle</span>
+                    Submit Your App
                 </a>
             </div>
-            
+
             <div class="hero-stats reveal">
-                <div class="stat"><span class="stat-num">100%</span><span class="stat-label">Open Source</span></div>
+                <div class="stat"><span class="stat-num" id="catalog-count">100%</span><span class="stat-label" id="catalog-label">Open Source</span></div>
                 <div class="stat-divider"></div>
                 <div class="stat"><span class="stat-num">0</span><span class="stat-label">Trackers</span></div>
                 <div class="stat-divider"></div>
-                <div class="stat"><span class="stat-num">13+</span><span class="stat-label">Themes</span></div>
+                <div class="stat"><span class="stat-num">4</span><span class="stat-label">Multi-Forges</span></div>
+                <div class="stat-divider"></div>
+                <div class="stat"><span class="stat-num">4 + M3</span><span class="stat-label">Curated Themes</span></div>
             </div>
         </div>
     </section>
@@ -98,51 +103,66 @@
         <div class="container">
             <div class="section-header reveal">
                 <h2>Built <span class="gradient-text">different</span></h2>
-                <p>Every feature is designed around transparency and speed</p>
+                <p>Designed around Material 3 Expressive craft, transparency, and raw speed</p>
             </div>
-            
+
             <div class="bento-grid">
                 <div class="bento-card large reveal interactive">
                     <div class="card-content">
                         <div class="icon-box"><span class="material-symbols-outlined">bolt</span></div>
-                        <h3>Mirror-powered speed</h3>
-                        <p>A single <code>mirror.json</code> file feeds the entire store. Version numbers, sizes, and download links are pre-fetched by GitHub Actions — so the client never touches GitHub's API.</p>
-                    </div>
-                    <div class="glow"></div>
-                </div>
-                
-                <div class="bento-card reveal interactive">
-                    <div class="card-content">
-                        <div class="icon-box"><span class="material-symbols-outlined">palette</span></div>
-                        <h3>13+ Themes</h3>
-                        <p>Dark, Light, AMOLED, Ocean, Cyberpunk, Forest, Sakura, and more.</p>
+                        <h3>Zero-Token Multi-Forge Releases</h3>
+                        <p>Fetches direct releases across <strong>GitHub, GitLab, Codeberg</strong>, and direct APKs powered by <code>mirror.json</code> plus smart zero-token fallback—no login walls, no PAT setup required.</p>
+                        <div class="chip-row">
+                            <span class="mini-chip">GitHub</span>
+                            <span class="mini-chip">GitLab</span>
+                            <span class="mini-chip">Codeberg</span>
+                            <span class="mini-chip">Direct APK</span>
+                        </div>
                     </div>
                     <div class="glow"></div>
                 </div>
 
                 <div class="bento-card reveal interactive">
                     <div class="card-content">
-                        <div class="icon-box"><span class="material-symbols-outlined">security</span></div>
-                        <h3>VirusTotal Scan</h3>
-                        <p>Every app links directly to a VirusTotal scan. One tap, 70+ antiviruses.</p>
+                        <div class="icon-box"><span class="material-symbols-outlined">downloading</span></div>
+                        <h3>Live Inline Downloads</h3>
+                        <p>Resumable HTTP-range queue right inside app cards & the home deck—automatically deleting APK files and flipping to <strong>Open</strong> once installed.</p>
+                    </div>
+                    <div class="glow"></div>
+                </div>
+
+                <div class="bento-card reveal interactive">
+                    <div class="card-content">
+                        <div class="icon-box"><span class="material-symbols-outlined">science</span></div>
+                        <h3>APK X-Ray &amp; Sentinel</h3>
+                        <p>Inspect native ABI variants, 16 KB page-size alignment, SHA-256 release digests, trackers, and permissions offline before installing.</p>
                     </div>
                     <div class="glow"></div>
                 </div>
 
                 <div class="bento-card wide reveal interactive">
                     <div class="card-content">
-                        <div class="icon-box"><span class="material-symbols-outlined">memory</span></div>
-                        <h3>APK Variants</h3>
-                        <p>Choose the exact APK variant for your device (ARM64, ARMv7, x86) to save storage and improve performance.</p>
+                        <div class="icon-box"><span class="material-symbols-outlined">auto_fix_high</span></div>
+                        <h3>Auto-Filled App Publishing</h3>
+                        <p>Paste a GitHub, GitLab, or Codeberg URL to auto-fetch repo descriptions, <code>logo</code>/<code>icon</code> PNGs, screenshots, changelog notes, and open a pre-filled GitHub issue ready for one-click catalog sync.</p>
                     </div>
                     <div class="glow"></div>
                 </div>
 
                 <div class="bento-card reveal interactive">
                     <div class="card-content">
-                        <div class="icon-box"><span class="material-symbols-outlined">person</span></div>
-                        <h3>Custom Profile</h3>
-                        <p>Pick your name and one of four hand-drawn avatars — all rendered on Canvas.</p>
+                        <div class="icon-box"><span class="material-symbols-outlined">palette</span></div>
+                        <h3>Material 3 &amp; Dynamic Color</h3>
+                        <p>Four crafted palettes (Nocturne, Daylight, AMOLED Pitch, Obsidian Mint) plus Android 12+ wallpaper-aware Material You colors.</p>
+                    </div>
+                    <div class="glow"></div>
+                </div>
+
+                <div class="bento-card reveal interactive">
+                    <div class="card-content">
+                        <div class="icon-box"><span class="material-symbols-outlined">zoom_out_map</span></div>
+                        <h3>Interactive Media Viewer</h3>
+                        <p>Pinch-to-zoom, double-tap zoom, and synced thumbnail filmstrips directly inside every app's redesigned detail screen.</p>
                     </div>
                     <div class="glow"></div>
                 </div>
@@ -150,15 +170,28 @@
         </div>
     </section>
 
+    <!-- Live Catalog Showcase -->
+    <section id="catalog" class="section section-alt">
+        <div class="container">
+            <div class="section-header reveal">
+                <h2>Live <span class="gradient-text">Catalog</span></h2>
+                <p>Pulled directly from <a href="https://github.com/adityasaini404/lumo-store-apps" target="_blank" rel="noopener" class="inline-link">adityasaini404/lumo-store-apps</a></p>
+            </div>
+            <div id="live-catalog-grid" class="catalog-grid reveal">
+                <div class="catalog-skeleton glass">Loading open-source catalog...</div>
+            </div>
+        </div>
+    </section>
+
     <!-- Screenshots Slider -->
-    <section id="screenshots" class="section section-alt">
+    <section id="screenshots" class="section">
         <div class="container">
             <div class="section-header reveal">
                 <h2>Take a <span class="gradient-text">look inside</span></h2>
-                <p>Clean, modern, and thoughtfully designed</p>
+                <p>Clean Material 3 Expressive screens with fluid spring motion</p>
             </div>
         </div>
-        
+
         <div class="slider-container reveal">
             <div class="slider-track">
                 <div class="phone interactive"><img src="assets/screenshots/splashscreen.png" alt="Splash"></div>
@@ -171,22 +204,118 @@
         </div>
     </section>
 
+    <!-- Developer Badge Studio -->
+    <section id="badges" class="section section-alt">
+        <div class="container">
+            <div class="section-header reveal">
+                <h2>Badge for <span class="gradient-text">Developers</span></h2>
+                <p>Add an official Lumo Store badge to your app's GitHub README or website</p>
+            </div>
+
+            <div class="badge-studio glass reveal">
+                <div class="badge-controls">
+                    <label for="badge-repo-url">Your App / Repository Link</label>
+                    <input
+                        id="badge-repo-url"
+                        type="url"
+                        class="badge-input interactive"
+                        value="https://github.com/adityasaini404/LumoStore"
+                        placeholder="https://github.com/username/your-app"
+                    />
+                    <div class="badge-style-pills">
+                        <button class="style-pill active interactive" data-style="dark">Dark Pill</button>
+                        <button class="style-pill interactive" data-style="light">Light Pill</button>
+                        <button class="style-pill interactive" data-style="compact">Compact</button>
+                        <button class="style-pill interactive" id="badge-format-toggle" data-format="svg">Format: SVG</button>
+                    </div>
+                </div>
+
+                <div class="badge-preview-box">
+                    <a id="badge-preview-link" href="https://github.com/adityasaini404/LumoStore" target="_blank" rel="noopener">
+                        <img id="badge-preview-img" src="badges/get-it-on-lumo-store.svg" alt="Get it on Lumo Store" />
+                    </a>
+                </div>
+
+                <pre class="badge-code-box"><code id="badge-snippet">[![Get it on Lumo Store](https://adityasaini404.github.io/LumoStore/badges/get-it-on-lumo-store.svg)](https://github.com/adityasaini404/LumoStore)</code></pre>
+
+                <div class="badge-actions">
+                    <button id="copy-markdown-btn" class="btn btn-primary interactive">
+                        <span class="material-symbols-outlined">content_copy</span>
+                        Copy Markdown
+                    </button>
+                    <button id="copy-html-btn" class="btn btn-secondary interactive">
+                        <span class="material-symbols-outlined">code</span>
+                        Copy HTML
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Support Developer Section -->
+    <section id="support" class="section">
+        <div class="container">
+            <div class="section-header reveal">
+                <h2>Support <span class="gradient-text">Indie Open Source</span></h2>
+                <p>Lumo Store is built by Aditya Saini with zero ads and zero trackers</p>
+            </div>
+
+            <div class="support-card glass reveal">
+                <div class="support-top">
+                    <div class="icon-box"><span class="material-symbols-outlined">favorite</span></div>
+                    <div>
+                        <h3>Support Aditya Saini</h3>
+                        <p>Direct 0%-fee UPI support keeps development, builds &amp; mirrors fast</p>
+                    </div>
+                </div>
+
+                <div class="support-amounts">
+                    <button class="amount-pill interactive" data-amount="29">₹29 · Chai</button>
+                    <button class="amount-pill active interactive" data-amount="49">₹49 · Coffee</button>
+                    <button class="amount-pill interactive" data-amount="99">₹99 · Boost</button>
+                    <button class="amount-pill interactive" data-amount="199">₹199 · Pro</button>
+                </div>
+
+                <div class="upi-row">
+                    <div>
+                        <span class="upi-label">UPI ID</span>
+                        <code id="creator-upi-id">adityasaini404@ptaxis</code>
+                    </div>
+                    <button id="copy-upi-btn" class="style-pill interactive">
+                        Copy UPI ID
+                    </button>
+                </div>
+
+                <div class="badge-actions">
+                    <a id="upi-pay-link" href="upi://pay?pa=adityasaini404%40ptaxis&pn=Aditya%20Saini&cu=INR&tn=Support%20Lumo%20Store&am=49" class="btn btn-primary interactive">
+                        <span class="material-symbols-outlined">qr_code_2</span>
+                        Pay ₹49 via UPI App
+                    </a>
+                    <a href="https://github.com/adityasaini404/LumoStore" target="_blank" rel="noopener" class="btn btn-secondary interactive">
+                        <span class="material-symbols-outlined">star</span>
+                        Star on GitHub
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <!-- Download Section -->
-    <section id="download" class="section">
+    <section id="download" class="section section-alt">
         <div class="container">
             <div class="download-card glass reveal">
                 <div class="download-icon-wrap interactive">
                     <img src="assets/ic_lumo_logo.png" alt="Lumo">
                 </div>
                 <h2>Get Lumo Store</h2>
-                <p>Download the latest APK directly from GitHub. Free, ad-free, and open source.</p>
-                
-                <a href="https://github.com/adityasaini404/LumoStore/releases/latest/download/lumostore.apk" class="btn btn-primary btn-large interactive">
+                <p>Download the latest release APK directly from GitHub. Free, ad-free, and open source.</p>
+
+                <a href="https://github.com/adityasaini404/LumoStore/releases/latest" id="download-btn-bottom" class="btn btn-primary btn-large interactive" target="_blank" rel="noopener">
                     <span class="material-symbols-outlined">download</span>
                     Download Latest APK
                 </a>
-                
-                <p class="meta">Android 8.0+ · ~20 MB · MIT License</p>
+
+                <p class="meta">Android 7.0+ · ARM64 / Universal · MIT License</p>
             </div>
         </div>
     </section>
@@ -199,9 +328,10 @@
                 <span>Lumo Store</span>
             </div>
             <div class="footer-links">
-                <a href="https://github.com/adityasaini404/LumoStore" class="interactive">GitHub</a>
-                <a href="https://github.com/adityasaini404/lumo-store-apps" class="interactive">Catalog</a>
-                <a href="https://github.com/adityasaini404/LumoStore/blob/main/LICENSE" class="interactive">License</a>
+                <a href="https://github.com/adityasaini404/LumoStore" target="_blank" rel="noopener" class="interactive">GitHub</a>
+                <a href="https://github.com/adityasaini404/lumo-store-apps" target="_blank" rel="noopener" class="interactive">Catalog</a>
+                <a href="https://github.com/adityasaini404/lumo-store-apps/issues/new" target="_blank" rel="noopener" class="interactive">Submit App</a>
+                <a href="https://github.com/adityasaini404/LumoStore/blob/main/LICENSE" target="_blank" rel="noopener" class="interactive">License</a>
             </div>
             <p class="copyright">Made with 💜 in India by Aditya Saini · © <span id="year"></span></p>
         </div>

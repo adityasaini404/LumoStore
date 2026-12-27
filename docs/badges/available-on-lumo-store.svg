@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="44" viewBox="0 0 180 44" fill="none">
+  <defs>
+    <linearGradient id="lumoBorderC" x1="0" y1="0" x2="180" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7476FC"/>
+      <stop offset="100%" stop-color="#524CE2"/>
+    </linearGradient>
+    <linearGradient id="lumoIconGradC" x1="8" y1="8" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7476FC"/>
+      <stop offset="52%" stop-color="#6360F4"/>
+      <stop offset="100%" stop-color="#524CE2"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="178" height="42" rx="11" fill="#0E1122" stroke="url(#lumoBorderC)" stroke-width="1.5"/>
+  <rect x="8" y="8" width="28" height="28" rx="8" fill="url(#lumoIconGradC)"/>
+  <rect x="15.0" y="15.0" width="6.2" height="6.2" rx="2.0" fill="#FFFFFF"/>
+  <rect x="15.0" y="22.8" width="6.2" height="6.2" rx="2.0" fill="#FFFFFF"/>
+  <rect x="22.8" y="22.8" width="6.2" height="6.2" rx="2.0" fill="#FFFFFF"/>
+  <path d="M25.9 14.5C26.36 16.27 27.83 17.64 29.6 18.1C27.83 18.56 26.36 19.93 25.9 21.7C25.44 19.93 23.97 18.56 22.2 18.1C23.97 17.64 25.44 16.27 25.9 14.5Z" fill="#FFFFFF"/>
+  <text x="45" y="18.5" fill="#A5B4FC" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="8.2" font-weight="700" letter-spacing="0.9">AVAILABLE ON</text>
+  <text x="45" y="32.5" fill="#FFFFFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="800">Lumo Store</text>
+</svg>

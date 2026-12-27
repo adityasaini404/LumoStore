@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="68" viewBox="0 0 216 68" fill="none">
+  <defs>
+    <linearGradient id="lumoBorderLight" x1="0" y1="0" x2="216" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6360F4"/>
+      <stop offset="100%" stop-color="#524CE2"/>
+    </linearGradient>
+    <linearGradient id="lumoIconGrad" x1="12" y1="12" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7476FC"/>
+      <stop offset="52%" stop-color="#6360F4"/>
+      <stop offset="100%" stop-color="#524CE2"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.25" y="1.25" width="213.5" height="65.5" rx="13.5" fill="#F8FAFC" stroke="url(#lumoBorderLight)" stroke-width="1.8"/>
+  <rect x="12" y="12" width="44" height="44" rx="12" fill="url(#lumoIconGrad)"/>
+  <rect x="23.0" y="23.0" width="9.8" height="9.8" rx="3.2" fill="#FFFFFF"/>
+  <rect x="23.0" y="35.2" width="9.8" height="9.8" rx="3.2" fill="#FFFFFF"/>
+  <rect x="35.2" y="35.2" width="9.8" height="9.8" rx="3.2" fill="#FFFFFF"/>
+  <path d="M40.1 22.3C40.82 25.08 43.12 27.18 45.9 27.9C43.12 28.62 40.82 30.72 40.1 33.5C39.38 30.72 37.08 28.62 34.3 27.9C37.08 27.18 39.38 25.08 40.1 22.3Z" fill="#FFFFFF"/>
+  <text x="67" y="25.5" fill="#475569" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="1.4">GET IT ON</text>
+  <text x="66" y="48.5" fill="#0F172A" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.3">Lumo Store</text>
+  <path d="M198 15C198.35 17.1 199.15 17.9 201.25 18.25C199.15 18.6 198.35 19.4 198 21.5C197.65 19.4 196.85 18.6 194.75 18.25C196.85 17.9 197.65 17.1 198 15Z" fill="#6360F4"/>
+</svg>

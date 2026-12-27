@@ -2,16 +2,10 @@ package com.lumo.store.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -27,20 +22,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lumo.store.BuildConfig
+import com.lumo.store.R
+import com.lumo.store.ui.components.LumoAmbientBackground
+import com.lumo.store.ui.components.LumoSupportCreatorCard
+import com.lumo.store.ui.components.LumoSurfaceCard
 
-// ---------- Social platform brand icons (SVG paths) ----------
-
-// LinkedIn
 private val LinkedInIcon: ImageVector by lazy {
     buildBrandIcon(
         "LinkedIn",
@@ -48,7 +47,6 @@ private val LinkedInIcon: ImageVector by lazy {
     )
 }
 
-// GitHub
 private val GitHubIcon: ImageVector by lazy {
     buildBrandIcon(
         "GitHub",
@@ -63,7 +61,6 @@ private val GitHubIcon: ImageVector by lazy {
     )
 }
 
-// Discord
 private val DiscordIcon: ImageVector by lazy {
     buildBrandIcon(
         "Discord",
@@ -71,7 +68,6 @@ private val DiscordIcon: ImageVector by lazy {
     )
 }
 
-// Reddit
 private val RedditIcon: ImageVector by lazy {
     buildBrandIcon(
         "Reddit",
@@ -92,398 +88,300 @@ private fun buildBrandIcon(name: String, pathData: String): ImageVector {
     }.build()
 }
 
-// ---------- Screen ----------
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutMeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val isLight = colors.background.luminance() > 0.5f
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val bgColor = MaterialTheme.colorScheme.background
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val textColor = MaterialTheme.colorScheme.onBackground
+    val versionLabel = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: BuildConfig.VERSION_NAME
+        } catch (_: Exception) {
+            BuildConfig.VERSION_NAME
+        }
+    }
 
-    // Gentle floating animation for the avatar halo
     val infiniteTransition = rememberInfiniteTransition(label = "halo")
     val haloScale by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.12f,
+        targetValue = 1.1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
+            animation = tween(2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "haloScale"
     )
 
-    // Entry animation for the hero
-    var started by remember { mutableStateOf(false) }
-    val heroAlpha by animateFloatAsState(
-        targetValue = if (started) 1f else 0f,
-        animationSpec = tween(500),
-        label = "heroAlpha"
-    )
-    LaunchedEffect(Unit) { started = true }
+    val heroCardBg = if (isLight) lerp(colors.surfaceContainerLowest, colors.primary, 0.10f)
+    else lerp(colors.surfaceContainer, colors.primary, 0.18f)
 
-    Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LumoAmbientBackground()
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize().statusBarsPadding(),
-            contentPadding = PaddingValues(bottom = 100.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 44.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // ---------- TOP BAR ----------
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(textColor.copy(alpha = 0.08f))
-                            .border(1.dp, textColor.copy(alpha = 0.1f), CircleShape)
-                            .clickable { onBack() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = textColor,
-                            modifier = Modifier.size(20.dp)
+                    FilledTonalIconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", modifier = Modifier.size(19.dp))
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Developer & Support", color = colors.onBackground, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Creator of Lumo Store", color = colors.onSurfaceVariant, fontSize = 11.5.sp)
+                    }
+                    Surface(color = colors.primaryContainer, shape = CircleShape) {
+                        Text(
+                            text = "v$versionLabel",
+                            color = colors.onPrimaryContainer,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Text("Developer", color = textColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
-            // ---------- HERO CARD ----------
+            // Material 3 Tonal Expressive Developer Hero
             item {
-                Box(
+                Surface(
+                    color = heroCardBg,
+                    shape = RoundedCornerShape(28.dp),
+                    border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.28f)),
                     modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(horizontal = 20.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    primaryColor.copy(alpha = 0.85f),
-                                    secondaryColor.copy(alpha = 0.85f)
-                                )
-                            )
-                        )
-                        .padding(24.dp)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Avatar with halo
                         Box(contentAlignment = Alignment.Center) {
                             Box(
                                 modifier = Modifier
-                                    .size(96.dp)
+                                    .size(98.dp)
                                     .scale(haloScale)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.2f))
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(colors.primary.copy(alpha = 0.28f), colors.secondary.copy(alpha = 0.06f), Color.Transparent)
+                                        )
+                                    )
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(88.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.primary,
+                                border = BorderStroke(2.5.dp, colors.surface),
+                                modifier = Modifier.size(80.dp)
                             ) {
-                                Text(
-                                    "AS",
-                                    color = primaryColor,
-                                    fontSize = 34.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = (-1).sp
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        "AS",
+                                        color = colors.onPrimary,
+                                        fontSize = 28.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = (-1).sp
+                                    )
+                                }
                             }
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_lumo_logo),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .offset(x = 6.dp, y = 4.dp)
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            "Aditya Saini",
-                            color = Color.White,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text("Aditya Saini", color = colors.onSurface, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Android Developer · Open Source Enthusiast",
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 13.sp,
+                            "Android Developer · Open Source Creator · India",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 12.5.sp,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Status pill
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.2f))
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Spacer(modifier = Modifier.height(12.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF10B981))
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "Building Lumo Store",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            listOf("Kotlin", "Jetpack Compose M3", "Multi-Forge", "Zero Trackers").forEach { tag ->
+                                Surface(color = colors.primaryContainer, shape = CircleShape) {
+                                    Text(
+                                        text = tag,
+                                        color = colors.onPrimaryContainer,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // ---------- BIO ----------
+            // Support Developer Card (UPI adityasaini404@ptaxis + Cashfree)
             item {
-                Box(
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    LumoSupportCreatorCard()
+                }
+            }
+
+            // About Me & Architecture Highlights
+            item {
+                LumoSurfaceCard(
                     modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(surfaceColor)
-                        .border(1.dp, textColor.copy(alpha = 0.08f), RoundedCornerShape(20.dp))
-                        .padding(18.dp)
+                        .padding(horizontal = 20.dp)
+                        .fillMaxWidth(),
+                    cornerRadius = 24.dp
                 ) {
-                    Column {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = primaryColor,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Icon(Icons.Outlined.AutoAwesome, null, tint = colors.primary, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "About Me",
-                                color = textColor,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("About Lumo Store", color = colors.onSurface, fontSize = 15.5.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            "I'm a student developer from India who loves building Android apps " +
-                                    "with Kotlin & Jetpack Compose. Lumo Store is my attempt to make " +
-                                    "open-source app discovery simpler, faster, and 100% transparent — " +
-                                    "no trackers, no hidden backends, no login walls.",
-                            color = textColor.copy(alpha = 0.7f),
+                            "Lumo Store was built to make open-source Android discovery clean, fast, and completely transparent — " +
+                                "no login walls, zero analytics trackers, auto-cleaning installer, APK X-Ray tracker audits, " +
+                                "and instant multi-forge releases across GitHub, GitLab, Codeberg & direct APKs.",
+                            color = colors.onSurfaceVariant,
                             fontSize = 13.sp,
-                            lineHeight = 20.sp
+                            lineHeight = 19.sp
                         )
                     }
                 }
             }
 
-            // ---------- SOCIAL LINKS ----------
+            // Connect Socials
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Connect with me",
-                        color = textColor.copy(alpha = 0.6f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 10.dp, start = 4.dp)
+                        "Connect with Aditya",
+                        color = colors.onSurfaceVariant,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 4.dp)
                     )
-
-                    SocialCard(
-                        icon = LinkedInIcon,
-                        title = "LinkedIn",
-                        subtitle = "Professional profile",
-                        brandColor = Color(0xFF0A66C2),
-                        textColor = textColor,
-                        onClick = {
-                            safeOpen(context, "https://www.linkedin.com/in/aditya-saini-2178a4326/")
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    SocialCard(
-                        icon = GitHubIcon,
-                        title = "GitHub",
-                        subtitle = "Projects & source code",
-                        brandColor = Color(0xFF181717),
-                        textColor = textColor,
-                        onClick = {
-                            safeOpen(context, "https://github.com/adityasaini404")
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    SocialCard(
-                        icon = DiscordIcon,
-                        title = "Discord",
-                        subtitle = "Chat with me",
-                        brandColor = Color(0xFF5865F2),
-                        textColor = textColor,
-                        onClick = {
-                            safeOpen(context, "https://discord.com/users/1562397774702575728")
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    SocialCard(
-                        icon = RedditIcon,
-                        title = "Reddit",
-                        subtitle = "u/adityasaini404",
-                        brandColor = Color(0xFFFF4500),
-                        textColor = textColor,
-                        onClick = {
-                            safeOpen(context, "https://www.reddit.com/user/AdityaSaini404")
-                        }
-                    )
-                }
-            }
-
-            // ---------- STAR CTA ----------
-            item {
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 20.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xFFF59E0B).copy(alpha = 0.15f),
-                                    Color(0xFFEF4444).copy(alpha = 0.15f)
-                                )
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Color(0xFFF59E0B).copy(alpha = 0.3f),
-                            RoundedCornerShape(20.dp)
-                        )
-                        .clickable {
-                            safeOpen(context, "https://github.com/adityasaini404/LumoStore")
-                        }
-                        .padding(18.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = null,
-                            tint = Color(0xFFF59E0B),
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Star Lumo Store on GitHub",
-                                color = textColor,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "It really helps the project grow",
-                                color = textColor.copy(alpha = 0.6f),
-                                fontSize = 11.sp
-                            )
-                        }
-                        Icon(
-                            Icons.Default.OpenInNew,
-                            contentDescription = null,
-                            tint = textColor.copy(alpha = 0.5f),
-                            modifier = Modifier.size(18.dp)
-                        )
+                    SocialCard(GitHubIcon, "GitHub (@adityasaini404)", "Source code, releases & open-source repos", Color(0xFF24292E)) {
+                        safeOpen(context, "https://github.com/adityasaini404")
+                    }
+                    SocialCard(LinkedInIcon, "LinkedIn", "Professional profile & updates", Color(0xFF0A66C2)) {
+                        safeOpen(context, "https://www.linkedin.com/in/aditya-saini-2178a4326/")
+                    }
+                    SocialCard(DiscordIcon, "Discord", "Chat & feedback community", Color(0xFF5865F2)) {
+                        safeOpen(context, "https://discord.com/users/1562397774702575728")
+                    }
+                    SocialCard(RedditIcon, "Reddit", "u/AdityaSaini404", Color(0xFFFF4500)) {
+                        safeOpen(context, "https://www.reddit.com/user/AdityaSaini404")
                     }
                 }
             }
 
-            // ---------- FOOTER ----------
+            item {
+                LumoSurfaceCard(
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp)
+                        .fillMaxWidth(),
+                    cornerRadius = 22.dp,
+                    accentGlow = Color(0xFFF59E0B),
+                    onClick = { safeOpen(context, "https://github.com/adityasaini404/LumoStore") }
+                ) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            color = Color(0xFFF59E0B).copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Star, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Star Lumo Store on GitHub", color = colors.onSurface, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Help more developers discover open-source apps", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 20.dp),
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        "Made with ❤️ in India",
-                        color = textColor.copy(alpha = 0.5f),
-                        fontSize = 12.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        "Lumo Store v1.0.0",
-                        color = textColor.copy(alpha = 0.3f),
-                        fontSize = 10.sp
-                    )
+                    Text("Made with ♥ in India", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text("Lumo Store v$versionLabel", color = colors.onSurfaceVariant.copy(alpha = 0.65f), fontSize = 11.sp)
                 }
             }
         }
     }
 }
 
-// ---------- Social card ----------
 @Composable
 private fun SocialCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
     brandColor: Color,
-    textColor: Color,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(brandColor.copy(alpha = 0.08f))
-            .border(1.dp, brandColor.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
+    val colors = MaterialTheme.colorScheme
+    LumoSurfaceCard(cornerRadius = 18.dp, accentGlow = brandColor, onClick = onClick) {
+        Row(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(brandColor),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(brandColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = title, tint = Color.White, modifier = Modifier.size(21.dp))
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = colors.onSurfaceVariant, fontSize = 11.5.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
         }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = textColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = textColor.copy(alpha = 0.55f), fontSize = 11.sp)
-        }
-        Icon(
-            Icons.Default.OpenInNew,
-            contentDescription = null,
-            tint = textColor.copy(alpha = 0.4f),
-            modifier = Modifier.size(16.dp)
-        )
     }
 }
 
-// Safe intent opener
 private fun safeOpen(context: android.content.Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         android.widget.Toast.makeText(context, "Could not open link", android.widget.Toast.LENGTH_SHORT).show()
     }
 }

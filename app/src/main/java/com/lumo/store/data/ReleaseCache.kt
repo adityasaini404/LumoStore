@@ -2,9 +2,10 @@ package com.lumo.store.data
 
 import android.content.Context
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString          // ⬅️ यह import ज़रूरी है
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data class CachedRelease(
@@ -12,48 +13,82 @@ data class CachedRelease(
     val releaseNotes: String = "",
     val sizeStr: String = "",
     val downloadUrl: String = "",
+    val updatedAt: String = "",
+    val downloadCount: Long = 0L,
+    val variants: List<MirrorVariant> = emptyList(),
     val cachedAt: Long = 0L
 )
 
 object ReleaseCache {
     private const val CACHE_FILE = "release_cache.json"
-    private const val TTL_MS = 24 * 60 * 60 * 1000L  // 24 hours
+    private const val TTL_MS = 6L * 60L * 60L * 1000L // 6 hours
 
-    private fun cacheFile(context: Context) = File(context.filesDir, CACHE_FILE)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val memoryMap = ConcurrentHashMap<String, CachedRelease>()
+    @Volatile
+    private var loadedFromDisk = false
 
-    private fun loadAll(context: Context): MutableMap<String, CachedRelease> {
-        return try {
+    private fun cacheFile(context: Context) = File(context.applicationContext.filesDir, CACHE_FILE)
+
+    @Synchronized
+    private fun ensureLoaded(context: Context) {
+        if (loadedFromDisk) return
+        loadedFromDisk = true
+        runCatching {
             val file = cacheFile(context)
-            if (!file.exists()) return mutableMapOf()
-            val text = file.readText()
-            val map: Map<String, CachedRelease> = json.decodeFromString(text)
-            map.toMutableMap()
-        } catch (e: Exception) { mutableMapOf() }
+            if (file.exists()) {
+                val parsed: Map<String, CachedRelease> = json.decodeFromString(file.readText())
+                memoryMap.putAll(parsed)
+            }
+        }
     }
 
-    private fun saveAll(context: Context, map: Map<String, CachedRelease>) {
-        try {
-            // ✅ Explicit type parameter — infer नहीं हो रहा था
-            val text: String = json.encodeToString<Map<String, CachedRelease>>(map)
+    @Synchronized
+    private fun persistToDisk(context: Context) {
+        runCatching {
+            val snapshot = HashMap(memoryMap)
+            val text: String = json.encodeToString(snapshot)
             cacheFile(context).writeText(text)
-        } catch (e: Exception) {}
+        }
     }
 
-    /** अगर cache 24h से कम पुराना है तो return करेगा, वरना null */
+    /** Returns cached release if younger than TTL and containing an actual download URL or variant. */
     fun get(context: Context, repo: String): CachedRelease? {
-        val cached = loadAll(context)[repo] ?: return null
+        if (repo.isBlank()) return null
+        ensureLoaded(context)
+        val cached = memoryMap[repo.lowercase()] ?: return null
         val age = System.currentTimeMillis() - cached.cachedAt
-        return if (age < TTL_MS) cached else null
+        if (age >= TTL_MS) return null
+        if (cached.downloadUrl.isBlank() && cached.variants.isEmpty()) return null
+        return cached
     }
 
-    fun put(context: Context, repo: String, release: CachedRelease) {
-        val all = loadAll(context)
-        all[repo] = release.copy(cachedAt = System.currentTimeMillis())
-        saveAll(context, all)
+    /** Returns stale cached release regardless of TTL when offline or fallback needed. */
+    fun getStaleIfAvailable(context: Context, repo: String): CachedRelease? {
+        if (repo.isBlank()) return null
+        ensureLoaded(context)
+        val cached = memoryMap[repo.lowercase()] ?: return null
+        if (cached.downloadUrl.isBlank() && cached.variants.isEmpty()) return null
+        return cached
     }
 
+    fun put(context: Context, repo: String, release: CachedRelease, flushToDisk: Boolean = true) {
+        if (repo.isBlank()) return
+        if (release.downloadUrl.isBlank() && release.variants.isEmpty()) return
+        ensureLoaded(context)
+        memoryMap[repo.lowercase()] = release.copy(cachedAt = System.currentTimeMillis())
+        if (flushToDisk) persistToDisk(context)
+    }
+
+    fun flush(context: Context) {
+        ensureLoaded(context)
+        persistToDisk(context)
+    }
+
+    @Synchronized
     fun clear(context: Context) {
-        try { cacheFile(context).delete() } catch (e: Exception) {}
+        memoryMap.clear()
+        loadedFromDisk = true
+        runCatching { cacheFile(context).delete() }
     }
 }

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Submit an App to Lumo Store Catalog
+    url: https://github.com/adityasaini404/lumo-store-apps/issues/new
+    about: Submit an Android app or custom repository to Lumo Store's public apps.json catalog.
