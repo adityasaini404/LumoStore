@@ -300,35 +300,49 @@ fun DiscoverScreen(
                 }
             }
 
-            // Clean, Minimal Search Trigger Bar
-            LumoSurfaceCard(
-                modifier = Modifier
-                    .padding(horizontal = 18.dp)
-                    .fillMaxWidth(),
-                cornerRadius = 18.dp,
-                onClick = {
-                    LumoHaptics.buttonTap(context)
-                    onSearchClick()
-                }
-            ) {
-                Row(
+                LumoSurfaceCard(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 15.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 18.dp)
+                        .fillMaxWidth(),
+                    cornerRadius = 20.dp,
+                    accentGlow = colors.primary,
+                    onClick = {
+                        LumoHaptics.buttonTap(context)
+                        onSearchClick()
+                    }
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "Search apps, tools & developers…",
-                        color = colors.onSurfaceVariant,
-                        fontSize = 13.5.sp,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 15.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Search apps, tools & developers…",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (apps.isNotEmpty()) {
+                            Surface(
+                                color = colors.primaryContainer.copy(alpha = 0.72f),
+                                shape = CircleShape
+                            ) {
+                                Text(
+                                    text = "${apps.size} FOSS",
+                                    color = colors.onPrimaryContainer,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
                 }
-            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -1313,14 +1327,25 @@ private fun LumoMediumAppCard(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
-                    if (rating != null || dl.isNotBlank()) {
+                    if (rating != null || dl.isNotBlank() || app.size.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (rating != null) {
                                 Icon(Icons.Default.Star, null, tint = Color(0xFFFBBF24), modifier = Modifier.size(11.dp))
                                 Spacer(Modifier.width(2.dp))
                                 Text(rating, color = colors.onSurfaceVariant, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                if (app.size.isNotBlank()) {
+                                    Text(" · ${app.size}", color = colors.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
+                                }
                             } else {
-                                Text(dl, color = colors.onSurfaceVariant, fontSize = 10.5.sp)
+                                Text(
+                                    text = listOfNotNull(
+                                        dl.takeIf { it.isNotBlank() },
+                                        app.size.takeIf { it.isNotBlank() }
+                                    ).joinToString(" · "),
+                                    color = colors.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -1401,10 +1426,16 @@ private fun LumoEditorsPickCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = listOfNotNull(app.category.takeIf { it.isNotBlank() }, FormatUtils.formatVersion(app.version).takeIf { it != "—" })
-                        .joinToString(" · "),
+                    text = listOfNotNull(
+                        app.category.takeIf { it.isNotBlank() },
+                        FormatUtils.formatVersion(app.version).takeIf { it != "—" },
+                        app.size.takeIf { it.isNotBlank() },
+                        FormatUtils.formatDownloads(app.downloadCount).takeIf { it.isNotBlank() }?.let { "$it ↓" }
+                    ).take(3).joinToString(" · "),
                     color = colors.onSurfaceVariant,
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 LumoActionPill(
                     app = app,

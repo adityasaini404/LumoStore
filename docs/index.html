@@ -16,8 +16,9 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
 
-    <!-- Ambient WebGL Starfield & Orbital Shader Backdrop -->
+    <!-- Ambient WebGL Starfield & Wave Shader Backdrop -->
     <canvas id="webgl-canvas" aria-hidden="true"></canvas>
     <div class="ambient-grid" aria-hidden="true"></div>
     <div class="overlay" aria-hidden="true"></div>
@@ -170,8 +171,22 @@
                     <div class="stage-frame glass">
                         <canvas id="bento-3d-canvas" aria-label="Interactive 3D Lumo Bento Prism"></canvas>
 
+                        <div class="sat-chip sat-1" aria-hidden="true">
+                            <span class="material-symbols-outlined">verified_user</span>
+                            <span>Signed v2.0.0</span>
+                        </div>
+                        <div class="sat-chip sat-2" aria-hidden="true">
+                            <span class="material-symbols-outlined">analytics</span>
+                            <span id="hero-mirror-dl">Live Mirror</span>
+                        </div>
+                        <div class="sat-chip sat-3" aria-hidden="true">
+                            <span class="material-symbols-outlined">shield</span>
+                            <span>0 Trackers</span>
+                        </div>
+
                         <div class="device-float" id="hero-device-card">
                             <div class="device-bezel">
+                                <div class="device-sheen" aria-hidden="true"></div>
                                 <div class="device-notch"></div>
                                 <img id="hero-screen-img" src="assets/screenshots/home.png" alt="Lumo Store Android UI" />
                             </div>

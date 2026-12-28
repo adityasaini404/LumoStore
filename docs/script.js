@@ -56,25 +56,36 @@ if (hamburgerBtn && navLinksMenu) {
 }
 
 // ==========================================
-// 3. THREE.JS BACKGROUND + INTERACTIVE 3D BENTO PRISM STAGE
+// 3. THREE.JS BACKGROUND WAVE + INTERACTIVE 3D BENTO PRISM STAGE
 // ==========================================
 const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Scroll reading progress indicator
+(() => {
+    const progressEl = document.getElementById('scroll-progress');
+    if (!progressEl) return;
+    window.addEventListener('scroll', () => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        progressEl.style.width = `${pct.toFixed(1)}%`;
+    }, { passive: true });
+})();
+
 if (typeof THREE !== 'undefined' && !reducedMotion) {
-    // 3A. Full-viewport Starfield + Orbital Lattice
+    // 3A. Full-viewport 3D Undulating Lattice Horizon + Starfield + Orbital Ring
     const bgCanvas = document.getElementById('webgl-canvas');
     if (bgCanvas) {
         const bgScene = new THREE.Scene();
-        const bgCam = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
-        bgCam.position.z = 11;
+        const bgCam = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 100);
+        bgCam.position.set(0, 0.6, 11);
         const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, alpha: true, antialias: true });
         bgRenderer.setSize(window.innerWidth, window.innerHeight);
         bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 
-        const pCount = 1200;
+        const pCount = 1350;
         const positions = new Float32Array(pCount * 3);
         for (let i = 0; i < pCount; i++) {
-            const radius = 3.5 + Math.random() * 14;
+            const radius = 3.2 + Math.random() * 15;
             const theta = Math.random() * Math.PI * 2;
             const y = (Math.random() - 0.5) * 20;
             positions[i * 3] = Math.cos(theta) * radius;
@@ -84,33 +95,48 @@ if (typeof THREE !== 'undefined' && !reducedMotion) {
         const pGeo = new THREE.BufferGeometry();
         pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
         const pMat = new THREE.PointsMaterial({
-            size: 0.045,
+            size: 0.048,
             color: LUMO_THEMES[activeThemeId].secondary,
             transparent: true,
-            opacity: 0.68
+            opacity: 0.72
         });
         const points = new THREE.Points(pGeo, pMat);
         bgScene.add(points);
 
-        const torusGeo = new THREE.TorusGeometry(6.8, 0.018, 12, 96);
+        // Undulating 3D wireframe terrain ribbon below viewport center
+        const waveGeo = new THREE.PlaneGeometry(40, 22, 32, 18);
+        const waveMat = new THREE.MeshBasicMaterial({
+            color: LUMO_THEMES[activeThemeId].primary,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.13
+        });
+        const waveMesh = new THREE.Mesh(waveGeo, waveMat);
+        waveMesh.rotation.x = -Math.PI / 2.25;
+        waveMesh.position.set(0, -4.4, -4);
+        bgScene.add(waveMesh);
+        const wavePos = waveGeo.attributes.position;
+
+        const torusGeo = new THREE.TorusGeometry(6.9, 0.02, 12, 96);
         const torusMat = new THREE.MeshBasicMaterial({
             color: LUMO_THEMES[activeThemeId].primary,
             transparent: true,
-            opacity: 0.22
+            opacity: 0.24
         });
         const orbitRing = new THREE.Mesh(torusGeo, torusMat);
-        orbitRing.rotation.x = Math.PI / 2.6;
+        orbitRing.rotation.x = Math.PI / 2.55;
         bgScene.add(orbitRing);
 
         sceneCallbacks.push((spec) => {
             pMat.color.setHex(spec.secondary);
             torusMat.color.setHex(spec.primary);
+            waveMat.color.setHex(spec.primary);
         });
 
         let mx = 0, my = 0;
         window.addEventListener('mousemove', (e) => {
-            mx = (e.clientX / window.innerWidth - 0.5) * 1.4;
-            my = (e.clientY / window.innerHeight - 0.5) * 1.4;
+            mx = (e.clientX / window.innerWidth - 0.5) * 1.5;
+            my = (e.clientY / window.innerHeight - 0.5) * 1.5;
         });
 
         const clock = new THREE.Clock();
@@ -118,12 +144,21 @@ if (typeof THREE !== 'undefined' && !reducedMotion) {
             requestAnimationFrame(renderBg);
             const t = clock.getElapsedTime();
             const scrollFactor = Math.min(window.scrollY / 1600, 1);
-            points.rotation.y = t * 0.035 + scrollFactor * 0.6;
-            orbitRing.rotation.z = t * 0.08;
-            orbitRing.rotation.y = Math.sin(t * 0.3) * 0.16;
-            bgCam.position.x += (mx - bgCam.position.x) * 0.04;
-            bgCam.position.y += (-my - scrollFactor * 2.2 - bgCam.position.y) * 0.04;
-            bgCam.lookAt(0, -scrollFactor * 1.2, 0);
+
+            for (let i = 0; i < wavePos.count; i++) {
+                const vx = wavePos.getX(i);
+                const vy = wavePos.getY(i);
+                const vz = Math.sin(vx * 0.36 + t * 0.9) * 0.42 + Math.cos(vy * 0.42 + t * 0.7) * 0.35;
+                wavePos.setZ(i, vz);
+            }
+            wavePos.needsUpdate = true;
+
+            points.rotation.y = t * 0.032 + scrollFactor * 0.6;
+            orbitRing.rotation.z = t * 0.085;
+            orbitRing.rotation.y = Math.sin(t * 0.35) * 0.18;
+            bgCam.position.x += (mx - bgCam.position.x) * 0.045;
+            bgCam.position.y += (0.55 - my - scrollFactor * 2.1 - bgCam.position.y) * 0.045;
+            bgCam.lookAt(0, -scrollFactor * 1.1, 0);
             bgRenderer.render(bgScene, bgCam);
         }
         renderBg();
@@ -135,24 +170,23 @@ if (typeof THREE !== 'undefined' && !reducedMotion) {
         });
     }
 
-    // 3B. Hero Interactive 3D Bento Prism Cluster (3 Bento Cubes + 4-Point Diamond Star + Halo)
+    // 3B. Hero Interactive 3D Bento Prism Cluster (Inertial Drag + Dual Rings + Satellites)
     const stageCanvas = document.getElementById('bento-3d-canvas');
     if (stageCanvas && stageCanvas.parentElement) {
         const container = stageCanvas.parentElement;
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(44, container.clientWidth / container.clientHeight, 0.1, 100);
-        camera.position.set(0, 0.2, 7.6);
+        camera.position.set(0, 0.15, 7.6);
 
         const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, alpha: true, antialias: true });
         renderer.setSize(container.clientWidth, container.clientHeight);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-        const ambient = new THREE.AmbientLight(0xffffff, 0.85);
-        scene.add(ambient);
-        const keyLight = new THREE.PointLight(LUMO_THEMES[activeThemeId].primary, 2.4, 24);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+        const keyLight = new THREE.PointLight(LUMO_THEMES[activeThemeId].primary, 2.8, 26);
         keyLight.position.set(4, 4, 6);
         scene.add(keyLight);
-        const rimLight = new THREE.PointLight(LUMO_THEMES[activeThemeId].secondary, 2.1, 24);
+        const rimLight = new THREE.PointLight(LUMO_THEMES[activeThemeId].secondary, 2.5, 26);
         rimLight.position.set(-4, -3, 5);
         scene.add(rimLight);
 
@@ -161,61 +195,69 @@ if (typeof THREE !== 'undefined' && !reducedMotion) {
 
         const cubeMat1 = new THREE.MeshPhysicalMaterial({
             color: LUMO_THEMES[activeThemeId].primary,
-            roughness: 0.22,
-            metalness: 0.15,
+            roughness: 0.18,
+            metalness: 0.22,
             transparent: true,
-            opacity: 0.86
+            opacity: 0.88
         });
         const cubeMat2 = new THREE.MeshPhysicalMaterial({
             color: LUMO_THEMES[activeThemeId].secondary,
-            roughness: 0.25,
-            metalness: 0.2,
+            roughness: 0.20,
+            metalness: 0.25,
             transparent: true,
-            opacity: 0.82
+            opacity: 0.84
         });
         const wireMat = new THREE.MeshBasicMaterial({
             color: 0xffffff,
             wireframe: true,
             transparent: true,
-            opacity: 0.22
+            opacity: 0.25
         });
 
-        const boxGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+        const boxGeo = new THREE.BoxGeometry(0.92, 0.92, 0.92);
+        const innerCoreGeo = new THREE.IcosahedronGeometry(0.32, 0);
         const positions = [
-            [-2.1, 1.35, -0.6],
-            [2.05, 1.15, -0.4],
-            [-1.95, -1.35, -0.5]
+            [-2.15, 1.38, -0.55],
+            [2.1, 1.18, -0.4],
+            [-2.0, -1.35, -0.5]
         ];
         const cubes = positions.map((pos, idx) => {
             const group = new THREE.Group();
             group.add(new THREE.Mesh(boxGeo, idx === 1 ? cubeMat2 : cubeMat1));
-            group.add(new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), wireMat));
+            group.add(new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.04, 1.04), wireMat));
+            group.add(new THREE.Mesh(innerCoreGeo, wireMat));
             group.position.set(pos[0], pos[1], pos[2]);
             cluster.add(group);
             return group;
         });
 
-        // 4th Bento Slot: Luminous 4-Point Octahedral Sparkle
-        const starGeo = new THREE.OctahedronGeometry(0.74, 0);
-        starGeo.scale(1, 1.35, 0.72);
+        const starGeo = new THREE.OctahedronGeometry(0.76, 0);
+        starGeo.scale(1, 1.38, 0.74);
         const starMat = new THREE.MeshStandardMaterial({
             color: 0xffffff,
             emissive: LUMO_THEMES[activeThemeId].primary,
-            emissiveIntensity: 0.45,
-            roughness: 0.15
+            emissiveIntensity: 0.55,
+            roughness: 0.14
         });
         const starMesh = new THREE.Mesh(starGeo, starMat);
-        starMesh.position.set(2.05, -1.25, -0.3);
+        starMesh.position.set(2.08, -1.28, -0.25);
         cluster.add(starMesh);
 
-        // Orbital wireframe torus behind device
-        const halo = new THREE.Mesh(
-            new THREE.TorusGeometry(2.75, 0.025, 16, 80),
-            new THREE.MeshBasicMaterial({ color: LUMO_THEMES[activeThemeId].secondary, transparent: true, opacity: 0.28 })
+        const halo1 = new THREE.Mesh(
+            new THREE.TorusGeometry(2.8, 0.028, 16, 90),
+            new THREE.MeshBasicMaterial({ color: LUMO_THEMES[activeThemeId].secondary, transparent: true, opacity: 0.34 })
         );
-        halo.rotation.x = 1.15;
-        halo.rotation.y = 0.35;
-        cluster.add(halo);
+        halo1.rotation.x = 1.15;
+        halo1.rotation.y = 0.35;
+        cluster.add(halo1);
+
+        const halo2 = new THREE.Mesh(
+            new THREE.TorusGeometry(3.2, 0.018, 14, 90),
+            new THREE.MeshBasicMaterial({ color: LUMO_THEMES[activeThemeId].primary, transparent: true, opacity: 0.24 })
+        );
+        halo2.rotation.x = -0.85;
+        halo2.rotation.y = -0.55;
+        cluster.add(halo2);
 
         sceneCallbacks.push((spec) => {
             keyLight.color.setHex(spec.primary);
@@ -223,13 +265,15 @@ if (typeof THREE !== 'undefined' && !reducedMotion) {
             cubeMat1.color.setHex(spec.primary);
             cubeMat2.color.setHex(spec.secondary);
             starMat.emissive.setHex(spec.primary);
-            halo.material.color.setHex(spec.secondary);
+            halo1.material.color.setHex(spec.secondary);
+            halo2.material.color.setHex(spec.primary);
         });
 
-        // Mouse & drag orbit interaction + synchronized device card tilt
         let targetRotX = 0.08, targetRotY = -0.14;
+        let velX = 0, velY = 0;
         let dragging = false, lastX = 0, lastY = 0;
         const deviceCard = document.getElementById('hero-device-card');
+        const satChips = container.querySelectorAll('.sat-chip');
 
         container.addEventListener('pointerdown', (e) => {
             if (e.target.closest && e.target.closest('.screen-pills')) return;
@@ -243,33 +287,46 @@ if (typeof THREE !== 'undefined' && !reducedMotion) {
             const nx = (e.clientX - rect.left) / rect.width - 0.5;
             const ny = (e.clientY - rect.top) / rect.height - 0.5;
             if (dragging) {
-                targetRotY += (e.clientX - lastX) * 0.008;
-                targetRotX += (e.clientY - lastY) * 0.008;
+                velY = (e.clientX - lastX) * 0.01;
+                velX = (e.clientY - lastY) * 0.01;
+                targetRotY += velY;
+                targetRotX += velX;
                 lastX = e.clientX;
                 lastY = e.clientY;
             } else {
-                targetRotY = nx * 0.55;
-                targetRotX = ny * 0.35;
+                targetRotY = nx * 0.62;
+                targetRotX = ny * 0.38;
             }
             if (deviceCard) {
-                deviceCard.style.transform = `translate(-50%, -50%) rotateY(${nx * 18}deg) rotateX(${-ny * 14}deg)`;
+                deviceCard.style.transform = `translate(-50%, -50%) rotateY(${nx * 20}deg) rotateX(${-ny * 15}deg)`;
             }
+            satChips.forEach((chip, idx) => {
+                const factor = idx === 1 ? -14 : 14;
+                chip.style.transform = `translate3d(${(nx * factor).toFixed(1)}px, ${(ny * factor).toFixed(1)}px, 0)`;
+            });
         });
 
         const clock = new THREE.Clock();
         function renderBento() {
             requestAnimationFrame(renderBento);
             const t = clock.getElapsedTime();
-            cluster.rotation.y += (targetRotY + Math.sin(t * 0.5) * 0.06 - cluster.rotation.y) * 0.07;
-            cluster.rotation.x += (targetRotX + Math.cos(t * 0.4) * 0.04 - cluster.rotation.x) * 0.07;
+            if (!dragging) {
+                targetRotY += velY;
+                targetRotX += velX;
+                velX *= 0.92;
+                velY *= 0.92;
+            }
+            cluster.rotation.y += (targetRotY + Math.sin(t * 0.5) * 0.07 - cluster.rotation.y) * 0.075;
+            cluster.rotation.x += (targetRotX + Math.cos(t * 0.4) * 0.05 - cluster.rotation.x) * 0.075;
             cubes.forEach((c, i) => {
-                c.rotation.x = t * (0.35 + i * 0.08);
-                c.rotation.y = t * (0.42 - i * 0.07);
-                c.position.y += Math.sin(t * 1.4 + i * 1.5) * 0.0025;
+                c.rotation.x = t * (0.38 + i * 0.08);
+                c.rotation.y = t * (0.44 - i * 0.07);
+                c.position.y += Math.sin(t * 1.45 + i * 1.5) * 0.0028;
             });
-            starMesh.rotation.y = t * 1.1;
-            starMesh.rotation.z = Math.sin(t) * 0.2;
-            halo.rotation.z = t * 0.15;
+            starMesh.rotation.y = t * 1.2;
+            starMesh.rotation.z = Math.sin(t * 0.9) * 0.22;
+            halo1.rotation.z = t * 0.18;
+            halo2.rotation.z = -t * 0.14;
             renderer.render(scene, camera);
         }
         renderBento();
@@ -506,9 +563,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const mirrorSummaryEl = document.getElementById('catalog-mirror-summary');
+        const heroMirrorDl = document.getElementById('hero-mirror-dl');
+        const entries = Object.values(mirrorMap || {});
+        const totalDls = entries.reduce((acc, e) => acc + Number((e && e.downloadCount) || 0), 0);
+        if (heroMirrorDl && totalDls > 0) {
+            heroMirrorDl.textContent = `${formatDownloadsCompact(totalDls)}+ DLs`;
+        }
         if (mirrorSummaryEl) {
-            const entries = Object.values(mirrorMap || {});
-            const totalDls = entries.reduce((acc, e) => acc + Number((e && e.downloadCount) || 0), 0);
             if (entries.length > 0) {
                 mirrorSummaryEl.textContent = `${entries.length} synced · ${formatDownloadsCompact(totalDls) || '0'} total downloads`;
             } else {
