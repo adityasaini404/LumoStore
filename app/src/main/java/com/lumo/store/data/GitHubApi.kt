@@ -38,6 +38,7 @@ data class CatalogItem(
     val gitlabDomain: String = "",
     val codebergRepo: String = "",
     val nostrRepo: String = "",
+    val releaseKeyword: String = "apk",
     val category: String = "Utility",
     val author: String = "",
     val packageName: String = "",
@@ -66,6 +67,8 @@ data class MirrorEntry(
     val size: Long = 0L,
     val downloadUrl: String = "",
     val downloadCount: Long = 0L,
+    val latestDownloadCount: Long = 0L,
+    val releaseCount: Int = 0,
     val updatedAt: String = "",
     val stars: Int = 0,
     val variants: List<MirrorVariant> = emptyList()
@@ -257,6 +260,69 @@ object GitHubApi {
                 lower.endsWith(".apks") ||
                 lower.endsWith(".xapk") ||
                 lower.endsWith(".apkm")
+    }
+
+    fun sumInstallableDownloads(releases: List<GitHubRelease>): Long =
+        releases
+            .filterNot { it.draft }
+            .sumOf { rel -> rel.assets.filter { isInstallableAsset(it.name) }.sumOf { it.downloadCount } }
+
+    fun pickPrimaryRelease(releases: List<GitHubRelease>): GitHubRelease? {
+        val clean = releases.filterNot { it.draft }
+        return clean.firstOrNull { !it.prerelease && it.assets.any { asset -> isInstallableAsset(asset.name) } }
+            ?: clean.firstOrNull { it.assets.any { asset -> isInstallableAsset(asset.name) } }
+            ?: clean.firstOrNull { !it.prerelease }
+            ?: clean.firstOrNull()
+    }
+
+    fun lookupMirrorEntry(
+        mirror: Map<String, MirrorEntry>?,
+        item: CatalogItem,
+        repoCacheKey: String = ""
+    ): MirrorEntry? {
+        if (mirror.isNullOrEmpty()) return null
+        val candidates = buildList {
+            if (item.githubRepo.isNotBlank()) add(item.githubRepo.trim())
+            if (repoCacheKey.isNotBlank()) add(repoCacheKey)
+            if (item.gitlabRepo.isNotBlank() && item.id.isNotBlank()) {
+                add("gl:${item.gitlabRepo.trim('/').lowercase()}#${item.id.trim()}")
+            }
+            if (item.codebergRepo.isNotBlank()) add("cb:${item.codebergRepo.trim('/').lowercase()}")
+            if (item.id.isNotBlank()) add(item.id.trim())
+        }
+        for (candidate in candidates) {
+            mirror[candidate]?.let { return it }
+            mirror.entries.firstOrNull { it.key.equals(candidate, ignoreCase = true) }?.value?.let { return it }
+        }
+        return null
+    }
+
+    suspend fun probeRemoteFileSize(url: String): Long {
+        val cleanUrl = url.trim()
+        if (!cleanUrl.startsWith("http://", ignoreCase = true) &&
+            !cleanUrl.startsWith("https://", ignoreCase = true)
+        ) return 0L
+
+        val headSize = runCatching {
+            val resp = client.head(cleanUrl) {
+                header("User-Agent", "LumoStore-App")
+            }
+            if (resp.status.isOk()) {
+                resp.headers["Content-Length"]?.trim()?.toLongOrNull() ?: 0L
+            } else 0L
+        }.getOrDefault(0L)
+        if (headSize > 0L) return headSize
+
+        return runCatching {
+            val resp = client.get(cleanUrl) {
+                header("User-Agent", "LumoStore-App")
+                header("Range", "bytes=0-0")
+            }
+            val cr = resp.headers["Content-Range"].orEmpty()
+            cr.substringAfterLast('/', "").trim().toLongOrNull()
+                ?: resp.headers["Content-Length"]?.trim()?.toLongOrNull()?.takeIf { it > 1L }
+                ?: 0L
+        }.getOrDefault(0L)
     }
 
     // ---------- HTTP HEADERS ----------

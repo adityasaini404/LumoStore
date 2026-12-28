@@ -334,6 +334,39 @@ let catalogApps = [];
 let mirrorMap = {};
 let activeCategory = 'All';
 
+function formatBytesCompact(bytes) {
+    const n = Number(bytes || 0);
+    if (!n || n <= 0) return '';
+    const mb = n / (1024 * 1024);
+    return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(n / 1024)} KB`;
+}
+
+function formatDownloadsCompact(count) {
+    const n = Number(count || 0);
+    if (!n || n <= 0) return '';
+    if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+    if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
+    return String(n);
+}
+
+function lookupMirrorForApp(app) {
+    if (!mirrorMap || typeof mirrorMap !== 'object') return null;
+    const candidates = [
+        (app.githubRepo || '').trim(),
+        app.codebergRepo ? `cb:${app.codebergRepo.trim().replace(/^\/+|\/+$/g, '').toLowerCase()}` : '',
+        app.gitlabRepo && app.id ? `gl:${app.gitlabRepo.trim().replace(/^\/+|\/+$/g, '').toLowerCase()}#${app.id}` : '',
+        (app.id || '').trim()
+    ].filter(Boolean);
+
+    const keys = Object.keys(mirrorMap);
+    for (const c of candidates) {
+        if (mirrorMap[c]) return mirrorMap[c];
+        const ci = keys.find((k) => k.toLowerCase() === c.toLowerCase());
+        if (ci) return mirrorMap[ci];
+    }
+    return null;
+}
+
 function renderCatalog() {
     const grid = document.getElementById('live-catalog-grid');
     const searchInput = document.getElementById('catalog-search-input');
@@ -395,13 +428,26 @@ function renderCatalog() {
         tag.textContent = app.category || 'Open Source';
         tagRow.appendChild(tag);
 
-        const repoKey = (app.githubRepo || '').trim();
-        const mir = repoKey && mirrorMap[repoKey];
+        const mir = lookupMirrorForApp(app);
         if (mir && mir.version) {
             const ver = document.createElement('span');
             ver.className = 'catalog-ver';
             ver.textContent = mir.version;
             tagRow.appendChild(ver);
+        }
+        const szText = mir ? formatBytesCompact(mir.size) : '';
+        if (szText) {
+            const sz = document.createElement('span');
+            sz.className = 'catalog-stat';
+            sz.textContent = `· ${szText}`;
+            tagRow.appendChild(sz);
+        }
+        const dlText = mir ? formatDownloadsCompact(mir.downloadCount) : '';
+        if (dlText) {
+            const dl = document.createElement('span');
+            dl.className = 'catalog-stat';
+            dl.textContent = `· ${dlText} ↓`;
+            tagRow.appendChild(dl);
         }
 
         meta.appendChild(title);
@@ -457,6 +503,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (countEl && labelEl && catalogApps.length > 0) {
             countEl.innerText = `${catalogApps.length}+`;
             labelEl.innerText = 'Catalog Apps';
+        }
+
+        const mirrorSummaryEl = document.getElementById('catalog-mirror-summary');
+        if (mirrorSummaryEl) {
+            const entries = Object.values(mirrorMap || {});
+            const totalDls = entries.reduce((acc, e) => acc + Number((e && e.downloadCount) || 0), 0);
+            if (entries.length > 0) {
+                mirrorSummaryEl.textContent = `${entries.length} synced · ${formatDownloadsCompact(totalDls) || '0'} total downloads`;
+            } else {
+                mirrorSummaryEl.textContent = `${catalogApps.length} catalog apps`;
+            }
         }
 
         const filterBar = document.getElementById('catalog-filters');
@@ -542,16 +599,19 @@ document.addEventListener('DOMContentLoaded', () => {
         logTerm('[forge]', 't-info', `Querying GitHub API for ${slug}...`);
 
         let repoData = null;
-        let relData = null;
+        let relList = [];
         let rootEntries = [];
         try {
             const [rRes, relRes, cntRes] = await Promise.all([
                 fetch(`https://api.github.com/repos/${slug}`),
-                fetch(`https://api.github.com/repos/${slug}/releases/latest`),
+                fetch(`https://api.github.com/repos/${slug}/releases?per_page=15`),
                 fetch(`https://api.github.com/repos/${slug}/contents`)
             ]);
             if (rRes.ok) repoData = await rRes.json();
-            if (relRes.ok) relData = await relRes.json();
+            if (relRes.ok) {
+                const parsedRels = await relRes.json();
+                if (Array.isArray(parsedRels)) relList = parsedRels.filter((r) => !r.draft);
+            }
             if (cntRes.ok) {
                 const parsed = await cntRes.json();
                 if (Array.isArray(parsed)) rootEntries = parsed;
@@ -563,8 +623,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const displayName = repoName.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
         const desc = (repoData && repoData.description) || `${displayName} open-source Android release`;
         const stars = repoData && typeof repoData.stargazers_count === 'number' ? repoData.stargazers_count.toLocaleString() : 'Open Source';
+        const isPkg = (n) => /\.(apk|apks|xapk|apkm)$/i.test(n || '');
+        const totalDls = relList.reduce(
+            (sum, rel) => sum + (rel.assets || []).filter((a) => isPkg(a.name)).reduce((s, a) => s + Number(a.download_count || 0), 0),
+            0
+        );
+        const relData = relList.find((r) => !r.prerelease && (r.assets || []).some((a) => isPkg(a.name)))
+            || relList.find((r) => (r.assets || []).some((a) => isPkg(a.name)))
+            || relList[0]
+            || null;
         const tag = (relData && relData.tag_name) || 'latest';
-        const apkAsset = relData && (relData.assets || []).find((a) => a.name && /\.(apk|apks|xapk|apkm)$/i.test(a.name));
+        const apkAsset = relData && (relData.assets || []).find((a) => isPkg(a.name));
         const apkMb = apkAsset && apkAsset.size ? `${(apkAsset.size / (1024 * 1024)).toFixed(1)} MB` : 'Release APK';
         const cat = (repoData && Array.isArray(repoData.topics) && repoData.topics.find((t) => /tool|media|game|dev|util/i.test(t))) || 'Utility';
         const logoFile = rootEntries.find((f) => f && f.type === 'file' && /^(logo|icon|app_icon|ic_launcher)\.(png|webp)$/i.test(f.name));
@@ -578,7 +647,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (apkBadgeEl) apkBadgeEl.textContent = apkAsset ? apkAsset.name : 'Release Target';
         if (descEl) descEl.textContent = desc;
         if (starsEl) starsEl.textContent = stars;
-        if (sizeEl) sizeEl.textContent = apkMb;
+        if (sizeEl) sizeEl.textContent = totalDls > 0 ? `${apkMb} · ${totalDls.toLocaleString()} ↓` : apkMb;
         if (iconEl) {
             iconEl.onerror = () => { iconEl.src = 'assets/ic_lumo_logo.png'; };
             iconEl.src = slug.toLowerCase() === 'adityasaini404/lumostore'
@@ -611,6 +680,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (repoData) {
             logTerm('[ok]', 't-ok', `Repo verified (${stars} stars)`);
             logTerm('[release]', 't-info', `${tag} · ${apkAsset ? `${apkAsset.name} (${apkMb})` : 'No direct .apk in latest tag'}`);
+            logTerm('[mirror]', 't-info', `Lifetime APK downloads across ${relList.length} releases: ${totalDls.toLocaleString()}`);
             logTerm('[schema]', 't-ok', 'Ready-to-merge apps.json object generated.');
             if (statusPill) statusPill.textContent = 'Synced ✓';
         } else {

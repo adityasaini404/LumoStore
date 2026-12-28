@@ -222,15 +222,22 @@ fun FeaturedCard(
                             }
                         )
                     }
-                    if (downloads.isNotBlank()) {
+                    val metaStats = listOfNotNull(
+                        downloads.takeIf { it.isNotBlank() },
+                        app.size.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    if (metaStats.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Download, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(3.dp))
+                            if (downloads.isNotBlank()) {
+                                Icon(Icons.Default.Download, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(3.dp))
+                            }
                             Text(
-                                text = downloads,
+                                text = metaStats,
                                 color = colors.onSurfaceVariant,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }

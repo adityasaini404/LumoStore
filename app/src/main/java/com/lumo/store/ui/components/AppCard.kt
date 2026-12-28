@@ -189,7 +189,16 @@ fun AppCard(
                                 fontSize = 10.5.sp
                             )
                         }
-                    } else if (app.isUpdateAvailable) {
+                    }
+
+                    if (app.size.isNotBlank()) {
+                        Text(
+                            text = "• ${app.size}",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 10.5.sp,
+                            maxLines = 1
+                        )
+                    } else if (app.isUpdateAvailable && downloads.isBlank()) {
                         Surface(
                             color = colors.tertiaryContainer,
                             shape = CircleShape

@@ -308,6 +308,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 _releaseHistoryMap.value = _releaseHistoryMap.value + (appKey to releases)
+
+                val summedDownloads = GitHubApi.sumInstallableDownloads(releases)
+                val latestRel = GitHubApi.pickPrimaryRelease(releases)
+                val mainApk = latestRel?.assets
+                    ?.filter { GitHubApi.isInstallableAsset(it.name) }
+                    ?.let { list -> list.firstOrNull { detectArch(it.name) == "arm64-v8a" } ?: list.firstOrNull() }
+                val resolvedSize = if (app.size.isBlank() && mainApk != null && mainApk.size > 0L) formatSize(mainApk.size) else ""
+                if (summedDownloads > app.downloadCount || resolvedSize.isNotBlank()) {
+                    fun patchStats(list: List<AppInfo>): List<AppInfo> = list.map { cur ->
+                        if ((cur.id.isNotBlank() && cur.id == app.id) || cur.name == app.name) {
+                            cur.copy(
+                                downloadCount = maxOf(cur.downloadCount, summedDownloads),
+                                size = cur.size.ifBlank { resolvedSize }
+                            )
+                        } else cur
+                    }
+                    _apps.value = patchStats(_apps.value)
+                    _modApps.value = patchStats(_modApps.value)
+                }
             } catch (_: Exception) {
                 _releaseHistoryMap.value = _releaseHistoryMap.value + (appKey to emptyList())
             } finally {
@@ -690,12 +709,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun ensureAppReleaseLoaded(app: AppInfo) {
-        if (app.downloadUrl.isNotBlank() || app.variants.isNotEmpty()) return
         val hasForgeSource = app.githubRepo.contains("/") ||
             app.gitlabRepo.contains("/") ||
             app.codebergRepo.contains("/") ||
             app.nostrRepo.isNotBlank()
-        if (!hasForgeSource) return
+        val needsResolve = app.downloadUrl.isBlank() ||
+            app.size.isBlank() ||
+            (app.variants.isEmpty() && hasForgeSource) ||
+            (app.downloadCount == 0L && (app.githubRepo.contains("/") || app.codebergRepo.contains("/")))
+        if (!needsResolve) return
+        if (!hasForgeSource && app.downloadUrl.isBlank()) return
 
         val key = app.id.ifBlank { app.name }
         if (_resolvingAppId.value == key) return
@@ -703,18 +726,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _resolvingAppId.value = key
             try {
-                val release = withContext(Dispatchers.IO) {
+                val releases = withContext(Dispatchers.IO) {
                     when {
                         app.githubRepo.contains("/") -> {
                             val parts = app.githubRepo.split("/")
-                            GitHubApi.getLatestRelease(parts[0], parts[1], null)
+                            GitHubApi.getReleases(parts[0], parts[1], null, perPage = 12)
                         }
-                        app.gitlabRepo.contains("/") -> GitHubApi.getGitLabLatestRelease(app.gitlabRepo, app.gitlabDomain)
-                        app.codebergRepo.contains("/") -> GitHubApi.getCodebergLatestRelease(app.codebergRepo)
-                        app.nostrRepo.isNotBlank() -> GitWorkshopApi.getLatestRelease(app.nostrRepo)
-                        else -> null
+                        app.gitlabRepo.contains("/") -> GitHubApi.getGitLabReleases(app.gitlabRepo, app.gitlabDomain, perPage = 8)
+                        app.codebergRepo.contains("/") -> GitHubApi.getCodebergReleases(app.codebergRepo, limit = 12)
+                        app.nostrRepo.isNotBlank() -> listOfNotNull(GitWorkshopApi.getLatestRelease(app.nostrRepo))
+                        else -> emptyList()
                     }
                 }
+                val release = GitHubApi.pickPrimaryRelease(releases)
                 if (release != null) {
                     val apkAssets = release.assets.filter { GitHubApi.isInstallableAsset(it.name) }
                     val variants = apkAssets.map { asset ->
@@ -726,13 +750,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             downloadCount = asset.downloadCount
                         )
                     }
-                    val mainAsset = apkAssets.firstOrNull { detectArch(it.name) == "arm64-v8a" } ?: apkAssets.firstOrNull()
-                    if (mainAsset != null) {
-                        val sizeStr = formatSize(mainAsset.size)
-                        val newVersion = release.tagName.ifBlank { app.version }
-                        val notes = release.body.ifBlank { app.releaseNotes }
-                        val updatedAt = release.publishedAt.ifBlank { app.updatedAt }
-                        val dlCount = apkAssets.sumOf { it.downloadCount }
+                    val mainAsset = apkAssets.firstOrNull { detectArch(it.name) == "arm64-v8a" }
+                        ?: apkAssets.firstOrNull { detectArch(it.name) == "universal" }
+                        ?: apkAssets.firstOrNull()
+                    val resolvedDlUrl = mainAsset?.downloadUrl?.takeIf { it.isNotBlank() } ?: app.downloadUrl
+                    val rawSize = mainAsset?.size?.takeIf { it > 0L }
+                        ?: withContext(Dispatchers.IO) { GitHubApi.probeRemoteFileSize(resolvedDlUrl) }
+                    val sizeStr = if (rawSize > 0L) formatSize(rawSize) else app.size
+                    val newVersion = release.tagName.ifBlank { app.version }
+                    val notes = release.body.ifBlank { app.releaseNotes }
+                    val updatedAt = release.publishedAt.ifBlank { app.updatedAt }
+                    val totalDl = maxOf(app.downloadCount, GitHubApi.sumInstallableDownloads(releases))
+
+                    if (resolvedDlUrl.isNotBlank() || variants.isNotEmpty()) {
                         val updateAvail = app.isInstalled && app.installedVersion != null &&
                             VersionUtils.isNewerVersion(app.installedVersion, newVersion)
 
@@ -745,9 +775,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                     version = newVersion,
                                     releaseNotes = notes,
                                     sizeStr = sizeStr,
-                                    downloadUrl = mainAsset.downloadUrl,
+                                    downloadUrl = resolvedDlUrl,
                                     updatedAt = updatedAt,
-                                    downloadCount = dlCount,
+                                    downloadCount = totalDl,
                                     variants = variants.map { v ->
                                         MirrorVariant(v.filename, v.arch, v.size, v.downloadUrl, v.downloadCount)
                                     }
@@ -760,17 +790,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 cur.copy(
                                     version = newVersion,
                                     size = sizeStr,
-                                    downloadUrl = mainAsset.downloadUrl,
+                                    downloadUrl = resolvedDlUrl,
                                     releaseNotes = notes,
                                     updatedAt = updatedAt,
-                                    downloadCount = dlCount,
-                                    variants = variants,
+                                    downloadCount = totalDl,
+                                    variants = if (variants.isNotEmpty()) variants else cur.variants,
                                     isUpdateAvailable = updateAvail
                                 )
                             } else cur
                         }
                         _apps.value = patchList(_apps.value)
                         _modApps.value = patchList(_modApps.value)
+                    }
+                } else if (app.size.isBlank() && app.downloadUrl.isNotBlank()) {
+                    val probed = withContext(Dispatchers.IO) { GitHubApi.probeRemoteFileSize(app.downloadUrl) }
+                    if (probed > 0L) {
+                        val sizeStr = formatSize(probed)
+                        fun patchSize(list: List<AppInfo>): List<AppInfo> = list.map { cur ->
+                            if ((cur.id.isNotBlank() && cur.id == app.id) || cur.name == app.name) {
+                                cur.copy(size = sizeStr)
+                            } else cur
+                        }
+                        _apps.value = patchSize(_apps.value)
+                        _modApps.value = patchSize(_modApps.value)
                     }
                 }
             } finally {
@@ -881,12 +923,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else -> ""
         }
 
-        val mEntry = if (item.githubRepo.isNotBlank()) mirror?.get(item.githubRepo) else null
+        val mEntry = GitHubApi.lookupMirrorEntry(mirror, item, repoCacheKey)
         if (mEntry != null) {
             if (mEntry.version.isNotBlank()) version = mEntry.version
-            if (mEntry.size > 0L) sizeStr = formatSize(mEntry.size)
+            val resolvedBytes = mEntry.size.takeIf { it > 0L }
+                ?: mEntry.variants.firstOrNull { it.size > 0L }?.size
+                ?: 0L
+            if (resolvedBytes > 0L) sizeStr = formatSize(resolvedBytes)
             if (mEntry.releaseNotes.isNotBlank()) releaseNotes = mEntry.releaseNotes
-            if (actualDownloadUrl.isBlank()) actualDownloadUrl = mEntry.downloadUrl
+            if (mEntry.downloadUrl.isNotBlank()) actualDownloadUrl = mEntry.downloadUrl
             downloadCount = mEntry.downloadCount
             updatedAt = mEntry.updatedAt
             stars = mEntry.stars
@@ -899,62 +944,78 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     downloadCount = v.downloadCount
                 )
             }
-        } else if (actualDownloadUrl.isBlank() && repoCacheKey.isNotBlank()) {
+        }
+
+        val needsHydration = mEntry == null ||
+            sizeStr.isBlank() ||
+            (repoCacheKey.isNotBlank() && variants.isEmpty()) ||
+            (downloadCount == 0L && item.githubRepo.contains("/"))
+
+        if (needsHydration && repoCacheKey.isNotBlank()) {
             val cachedRel = if (!forceRefreshReleases) ReleaseCache.get(appCtx, repoCacheKey) else null
-            if (cachedRel != null) {
+            val cacheHasStats = cachedRel != null &&
+                (cachedRel.sizeStr.isNotBlank() || cachedRel.downloadCount > 0L)
+            if (cachedRel != null && cacheHasStats && !forceRefreshReleases) {
                 if (cachedRel.version.isNotBlank()) version = cachedRel.version
-                if (cachedRel.sizeStr.isNotBlank()) sizeStr = cachedRel.sizeStr
-                if (cachedRel.releaseNotes.isNotBlank()) releaseNotes = cachedRel.releaseNotes
-                if (cachedRel.updatedAt.isNotBlank()) updatedAt = cachedRel.updatedAt
-                downloadCount = cachedRel.downloadCount
-                actualDownloadUrl = cachedRel.downloadUrl
-                variants = cachedRel.variants.map { v ->
-                    ApkVariant(v.filename, v.arch, v.size, v.downloadUrl, v.downloadCount)
+                if (sizeStr.isBlank() && cachedRel.sizeStr.isNotBlank()) sizeStr = cachedRel.sizeStr
+                if (releaseNotes == "No release notes available." && cachedRel.releaseNotes.isNotBlank()) releaseNotes = cachedRel.releaseNotes
+                if (updatedAt.isBlank() && cachedRel.updatedAt.isNotBlank()) updatedAt = cachedRel.updatedAt
+                downloadCount = maxOf(downloadCount, cachedRel.downloadCount)
+                if (actualDownloadUrl.isBlank()) actualDownloadUrl = cachedRel.downloadUrl
+                if (variants.isEmpty()) {
+                    variants = cachedRel.variants.map { v ->
+                        ApkVariant(v.filename, v.arch, v.size, v.downloadUrl, v.downloadCount)
+                    }
                 }
             } else if (allowRemoteReleaseFetch) {
-                val release: GitHubRelease? = try {
+                val releases: List<GitHubRelease> = try {
                     when {
                         item.githubRepo.contains("/") -> {
                             val parts = item.githubRepo.split("/")
-                            GitHubApi.getLatestRelease(parts[0], parts[1], userToken)
+                            GitHubApi.getReleases(parts[0], parts[1], userToken, perPage = 12)
                         }
                         item.gitlabRepo.contains("/") -> {
-                            GitHubApi.getGitLabLatestRelease(item.gitlabRepo, item.gitlabDomain)
+                            GitHubApi.getGitLabReleases(item.gitlabRepo, item.gitlabDomain, perPage = 8)
                         }
                         item.codebergRepo.contains("/") -> {
-                            GitHubApi.getCodebergLatestRelease(item.codebergRepo)
+                            GitHubApi.getCodebergReleases(item.codebergRepo, limit = 12)
                         }
                         item.nostrRepo.isNotBlank() -> {
-                            GitWorkshopApi.getLatestRelease(item.nostrRepo)
+                            listOfNotNull(GitWorkshopApi.getLatestRelease(item.nostrRepo))
                         }
-                        else -> null
+                        else -> emptyList()
                     }
                 } catch (_: Exception) {
-                    null
+                    emptyList()
                 }
+                val release = GitHubApi.pickPrimaryRelease(releases)
 
                 if (release != null) {
                     if (release.tagName.isNotBlank()) version = release.tagName
-                    releaseNotes = if (release.body.isNotBlank()) release.body else "No release notes available."
-                    updatedAt = release.publishedAt
+                    if (release.body.isNotBlank()) releaseNotes = release.body
+                    if (release.publishedAt.isNotBlank()) updatedAt = release.publishedAt
 
                     val apkAssets = release.assets.filter { GitHubApi.isInstallableAsset(it.name) }
-                    variants = apkAssets.map { asset ->
-                        ApkVariant(
-                            filename = asset.name,
-                            arch = detectArch(asset.name),
-                            size = asset.size,
-                            downloadUrl = asset.downloadUrl,
-                            downloadCount = asset.downloadCount
-                        )
+                    if (apkAssets.isNotEmpty()) {
+                        variants = apkAssets.map { asset ->
+                            ApkVariant(
+                                filename = asset.name,
+                                arch = detectArch(asset.name),
+                                size = asset.size,
+                                downloadUrl = asset.downloadUrl,
+                                downloadCount = asset.downloadCount
+                            )
+                        }
+                        val mainAsset = apkAssets.firstOrNull { detectArch(it.name) == "arm64-v8a" }
+                            ?: apkAssets.firstOrNull { detectArch(it.name) == "universal" }
+                            ?: apkAssets.firstOrNull()
+                        if (mainAsset != null) {
+                            if (mainAsset.size > 0L) sizeStr = formatSize(mainAsset.size)
+                            if (mainAsset.downloadUrl.isNotBlank()) actualDownloadUrl = mainAsset.downloadUrl
+                        }
                     }
-                    downloadCount = apkAssets.sumOf { it.downloadCount }
-                    val mainAsset = apkAssets.firstOrNull { detectArch(it.name) == "arm64-v8a" }
-                        ?: apkAssets.firstOrNull()
-                    if (mainAsset != null) {
-                        sizeStr = formatSize(mainAsset.size)
-                        if (actualDownloadUrl.isBlank()) actualDownloadUrl = mainAsset.downloadUrl
-                    }
+                    downloadCount = maxOf(downloadCount, GitHubApi.sumInstallableDownloads(releases))
+
                     if (actualDownloadUrl.isNotBlank() || variants.isNotEmpty()) {
                         ReleaseCache.put(
                             appCtx,
@@ -977,13 +1038,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     // Fallback to stale cached release if network lookup returned null
                     ReleaseCache.getStaleIfAvailable(appCtx, repoCacheKey)?.let { stale ->
                         if (stale.version.isNotBlank()) version = stale.version
-                        if (stale.sizeStr.isNotBlank()) sizeStr = stale.sizeStr
-                        if (stale.releaseNotes.isNotBlank()) releaseNotes = stale.releaseNotes
-                        if (stale.updatedAt.isNotBlank()) updatedAt = stale.updatedAt
-                        downloadCount = stale.downloadCount
-                        actualDownloadUrl = stale.downloadUrl
-                        variants = stale.variants.map { v ->
-                            ApkVariant(v.filename, v.arch, v.size, v.downloadUrl, v.downloadCount)
+                        if (sizeStr.isBlank() && stale.sizeStr.isNotBlank()) sizeStr = stale.sizeStr
+                        if (releaseNotes == "No release notes available." && stale.releaseNotes.isNotBlank()) releaseNotes = stale.releaseNotes
+                        if (updatedAt.isBlank() && stale.updatedAt.isNotBlank()) updatedAt = stale.updatedAt
+                        downloadCount = maxOf(downloadCount, stale.downloadCount)
+                        if (actualDownloadUrl.isBlank()) actualDownloadUrl = stale.downloadUrl
+                        if (variants.isEmpty()) {
+                            variants = stale.variants.map { v ->
+                                ApkVariant(v.filename, v.arch, v.size, v.downloadUrl, v.downloadCount)
+                            }
                         }
                     }
                 }

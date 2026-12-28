@@ -4,11 +4,14 @@ import com.lumo.store.data.ApkVariant
 import com.lumo.store.data.CatalogItem
 import com.lumo.store.data.ForgeSource
 import com.lumo.store.data.GitHubApi
+import com.lumo.store.data.GitHubAsset
+import com.lumo.store.data.GitHubRelease
 import com.lumo.store.data.GitWorkshopApi
 import com.lumo.store.data.ImageHostKind
 import com.lumo.store.data.ImageHostValidator
 import com.lumo.store.data.LauncherIconManager
 import com.lumo.store.data.LumoSupportConfig
+import com.lumo.store.data.MirrorEntry
 import com.lumo.store.data.ModEntry
 import com.lumo.store.data.ThemeManager
 import com.lumo.store.data.TrackedReposManager
@@ -631,5 +634,48 @@ class ExampleUnitTest {
 
         val uriWithAmt = LumoSupportConfig.buildUpiPayUrl(amountInr = 99)
         assertTrue(uriWithAmt.contains("am=99"))
+    }
+
+    @Test
+    fun mirrorAndReleaseAggregation_sumsAllNonDraftReleasesAndMatchesCaseInsensitively() {
+        val r1 = GitHubRelease(
+            tagName = "v2.0.0",
+            prerelease = false,
+            assets = listOf(
+                GitHubAsset(name = "app-arm64.apk", size = 5_766_153L, downloadCount = 1200L),
+                GitHubAsset(name = "SHA256SUMS.txt", size = 256L, downloadCount = 900L)
+            )
+        )
+        val r2 = GitHubRelease(
+            tagName = "v1.0.0",
+            prerelease = false,
+            assets = listOf(
+                GitHubAsset(name = "app-universal.apk", size = 5_500_000L, downloadCount = 532L)
+            )
+        )
+        val rDraft = GitHubRelease(
+            tagName = "v3.0.0-draft",
+            draft = true,
+            assets = listOf(GitHubAsset(name = "draft.apk", size = 100L, downloadCount = 9999L))
+        )
+
+        val picked = GitHubApi.pickPrimaryRelease(listOf(rDraft, r1, r2))
+        assertEquals("v2.0.0", picked?.tagName)
+        assertEquals(1732L, GitHubApi.sumInstallableDownloads(listOf(rDraft, r1, r2)))
+
+        val mirror = mapOf(
+            "AdityaSaini404/DotMelo" to MirrorEntry(
+                version = "v1.0.0",
+                size = 5_766_153L,
+                downloadCount = 1732L,
+                latestDownloadCount = 1732L,
+                releaseCount = 1
+            )
+        )
+        val item = CatalogItem(name = "DotMelo", id = "dotmelo", githubRepo = "adityasaini404/dotmelo")
+        val resolved = GitHubApi.lookupMirrorEntry(mirror, item)
+        assertNotNull(resolved)
+        assertEquals(1732L, resolved?.downloadCount)
+        assertEquals(5_766_153L, resolved?.size)
     }
 }

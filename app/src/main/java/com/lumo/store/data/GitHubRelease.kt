@@ -10,6 +10,8 @@ data class GitHubRelease(
     @SerialName("body") val body: String = "",
     @SerialName("html_url") val htmlUrl: String = "",
     @SerialName("published_at") val publishedAt: String = "",
+    val prerelease: Boolean = false,
+    val draft: Boolean = false,
     @SerialName("assets") val assets: List<GitHubAsset> = emptyList()
 )
 

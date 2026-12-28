@@ -179,7 +179,12 @@ fun AppDetailScreen(
     }
 
     LaunchedEffect(app.id) {
-        if (app.downloadUrl.isBlank() && app.variants.isEmpty()) {
+        val hasForge = app.githubRepo.contains("/") || app.gitlabRepo.contains("/") || app.codebergRepo.contains("/")
+        if (app.downloadUrl.isBlank() ||
+            app.size.isBlank() ||
+            (app.variants.isEmpty() && hasForge) ||
+            (app.downloadCount == 0L && (app.githubRepo.contains("/") || app.codebergRepo.contains("/")))
+        ) {
             onResolveRelease()
         }
     }
